@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Kasir Cloud Barcode</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.9/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --primary-light: #ccfbf1;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --danger: #dc2626;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 76px; }
+    .app-shell { max-width: 540px; margin: 0 auto; min-height: 100vh; background: var(--bg); position: relative; }
+
+    header {
+      background: var(--primary); color: #fff; padding: 14px 16px;
+      position: sticky; top: 0; z-index: 20; display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    header h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .badge-cloud {
+      font-size: 12px; background: rgba(255,255,255,0.22); color: #fff; border: none;
+      padding: 6px 10px; border-radius: 99px; cursor: pointer; font-weight: 600;
+    }
+
+    .container { padding: 12px; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    .card {
+      background: var(--card); border-radius: 12px; padding: 14px;
+      border: 1px solid var(--border); margin-bottom: 10px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .alert-warn {
+      background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;
+      padding: 12px; border-radius: 10px; font-size: 13px; margin-bottom: 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+
+    input, textarea, button { font-size: 15px; }
+    .input {
+      width: 100%; padding: 11px 12px; border: 1px solid #cbd5e1;
+      border-radius: 8px; outline: none; background: #fff;
+    }
+    .input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-light); }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+
+    .row { display: flex; gap: 8px; align-items: center; }
+    .between { display: flex; justify-content: space-between; align-items: center; }
+
+    .btn {
+      border: none; border-radius: 10px; padding: 12px 14px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:active { background: var(--primary-dark); }
+    .btn-outline { background: #fff; color: var(--primary); border: 1.5px solid var(--primary); }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+    .btn-sm { padding: 7px 10px; font-size: 13px; border-radius: 8px; }
+    .btn-block { width: 100%; }
+
+    .cart-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .cart-item:last-child { border-bottom: none; }
+    .qty-box { display: flex; align-items: center; gap: 8px; }
+    .qty-btn {
+      width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border);
+      background: #f8fafc; font-weight: 700; font-size: 18px; cursor: pointer;
+    }
+
+    .kasir-footer {
+      position: fixed; bottom: 64px; left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 540px; background: #fff;
+      border-top: 1px solid var(--border); padding: 12px; z-index: 15;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+    }
+    .total-label { font-size: 14px; color: var(--muted); }
+    .total-val { font-size: 22px; font-weight: 800; color: var(--primary); }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 540px; height: 64px; background: #fff;
+      border-top: 1px solid var(--border); display: flex; z-index: 20;
+    }
+    .nav-btn {
+      flex: 1; border: none; background: none; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 3px; color: var(--muted);
+      font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .nav-btn.active { color: var(--primary); }
+    .nav-icon { font-size: 20px; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 50;
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-sheet {
+      background: #fff; width: 100%; max-width: 540px;
+      border-radius: 16px 16px 0 0; padding: 18px; max-height: 92vh; overflow-y: auto;
+    }
+    .scanner-box {
+      width: 100%; border-radius: 12px; overflow: hidden; background: #000; min-height: 240px;
+    }
+    .scan-status {
+      margin-top: 10px; padding: 10px; border-radius: 8px; background: #f1f5f9;
+      font-size: 14px; text-align: center; font-weight: 600;
+    }
+    .toast {
+      position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+      background: #1e293b; color: #fff; padding: 10px 16px; border-radius: 99px;
+      font-size: 13px; z-index: 99; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      max-width: 90%; text-align: center;
+    }
+    .empty-state { text-align: center; color: var(--muted); padding: 36px 16px; font-size: 14px; }
+    .quick-cash { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+    .chip {
+      padding: 6px 10px; border-radius: 99px; border: 1px solid var(--border);
+      background: #f8fafc; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <header>
+    <h1>Kasir Cloud</h1>
+    <button id="cloudStatus" class="badge-cloud">⚙️ Setup Cloud</button>
+  </header>
+
+  <div class="container">
+    <div id="configWarning" class="alert-warn" style="display:none;">
+      <span>⚠️ Cloud Firebase belum dihubungkan.</span>
+      <button id="btnOpenSetupBanner" class="btn btn-primary btn-sm">Hubungkan</button>
+    </div>
+
+    <!-- TAB 1: KASIR -->
+    <section id="page-kasir" class="page active" style="padding-bottom: 115px;">
+      <div class="card">
+        <div class="row">
+          <input id="manualSearch" class="input" placeholder="Cari nama / ketik barcode..." />
+          <button id="btnCariTambah" class="btn btn-outline btn-sm">Tambah</button>
+        </div>
+        <div id="quickSearchResult" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="between" style="margin-bottom: 8px;">
+          <b>Keranjang Belanja</b>
+          <button id="btnClearCart" class="btn btn-danger btn-sm" style="display:none;">Kosongkan</button>
+        </div>
+        <div id="cartList">
+          <div class="empty-state">Belum ada barang.<br/>Tekan <b>Scan Barcode</b> di bawah untuk mulai.</div>
+        </div>
+      </div>
+
+      <div class="kasir-footer">
+        <div class="between" style="margin-bottom: 10px;">
+          <span class="total-label">Total Tagihan</span>
+          <span id="totalHarga" class="total-val">Rp 0</span>
+        </div>
+        <div class="row">
+          <button id="btnScanKasir" class="btn btn-outline" style="flex:1;">📷 Scan Barcode</button>
+          <button id="btnBayar" class="btn btn-primary" style="flex:1;" disabled>💳 Bayar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PRODUK -->
+    <section id="page-produk" class="page">
+      <div class="row" style="margin-bottom: 10px;">
+        <input id="searchProduk" class="input" placeholder="Cari produk atau barcode..." />
+        <button id="btnTambahProduk" class="btn btn-primary" style="white-space:nowrap;">+ Produk</button>
+      </div>
+      <div id="produkList">
+        <div class="empty-state">Hubungkan Firebase Cloud terlebih dahulu.</div>
+      </div>
+    </section>
+
+    <!-- TAB 3: RIWAYAT -->
+    <section id="page-riwayat" class="page">
+      <div class="card" style="background: var(--primary); color: #fff;">
+        <div style="font-size:12px; opacity:0.85;">Omzet Hari Ini</div>
+        <div id="omzetHariIni" style="font-size:24px; font-weight:800; margin:4px 0;">Rp 0</div>
+        <div id="jumlahTrxHariIni" style="font-size:12px; opacity:0.9;">0 transaksi</div>
+      </div>
+      <div id="riwayatList">
+        <div class="empty-state">Belum ada data riwayat.</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="kasir">
+      <span class="nav-icon">🛒</span><span>Kasir</span>
+    </button>
+    <button class="nav-btn" data-tab="produk">
+      <span class="nav-icon">📦</span><span>Produk</span>
+    </button>
+    <button class="nav-btn" data-tab="riwayat">
+      <span class="nav-icon">🧾</span><span>Riwayat</span>
+    </button>
+  </nav>
+</div>
+
+<!-- MODAL SETUP FIREBASE LANGSUNG DI LAYAR -->
+<div id="cloudModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="between" style="margin-bottom: 10px;">
+      <b>☁️ Pengaturan Cloud Firebase</b>
+      <button id="btnCloseCloudModal" class="btn btn-danger btn-sm">Tutup</button>
+    </div>
+    <p style="font-size:13px; color:var(--muted); margin-top:0;">
+      Tempel kode <b>firebaseConfig</b> yang Anda salin dari Firebase Console ke kotak di bawah ini (boleh langsung tempel seluruh kotak kodenya):
+    </p>
+    <div class="field">
+      <textarea id="rawFirebaseInput" class="input" rows="7" placeholder='Contoh:
+const firebaseConfig = {
+  apiKey: "AIzaSy...",
+  authDomain: "...",
+  projectId: "...",
+  ...
+};'></textarea>
+    </div>
+    <button id="btnSaveCloudConfig" class="btn btn-primary btn-block">🔗 Hubungkan & Simpan Cloud</button>
+
+    <div id="shareBox" style="display:none; margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+      <div style="font-size:13px; font-weight:600; margin-bottom:6px;">Pakai di HP Lain (Kasir / Pemilik):</div>
+      <button id="btnCopyShareLink" class="btn btn-outline btn-block btn-sm">
+        📲 Salin Link Otomatis untuk HP Lain
+      </button>
+      <button id="btnResetCloud" class="btn btn-danger btn-block btn-sm" style="margin-top:8px;">
+        Putuskan Koneksi Cloud
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL SCANNER BARCODE -->
+<div id="scannerModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="between" style="margin-bottom: 10px;">
+      <b id="scannerTitle">Scan Barcode</b>
+      <button id="btnCloseScanner" class="btn btn-danger btn-sm">Tutup</button>
+    </div>
+    <div id="reader" class="scanner-box"></div>
+    <div id="scanStatus" class="scan-status">Arahkan kamera belakang ke barcode barang</div>
+    <button id="btnDoneScan" class="btn btn-primary btn-block" style="margin-top: 10px; display:none;">
+      ✅ Selesai Scan & Lanjut Bayar
+    </button>
+  </div>
+</div>
+
+<!-- MODAL TAMBAH / EDIT PRODUK -->
+<div id="produkModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="between" style="margin-bottom: 12px;">
+      <b id="produkModalTitle">Tambah Produk</b>
+      <button id="btnCloseProdukModal" class="btn btn-danger btn-sm">Batal</button>
+    </div>
+    <input type="hidden" id="prodId" />
+    <div class="field">
+      <label>Kode Barcode</label>
+      <div class="row">
+        <input id="prodBarcode" class="input" placeholder="Scan atau ketik kode" />
+        <button id="btnScanForProduk" class="btn btn-primary">📷 Scan</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Nama Produk</label>
+      <input id="prodName" class="input" placeholder="Contoh: Indomie Goreng" />
+    </div>
+    <div class="row">
+      <div class="field" style="flex:1;">
+        <label>Harga Jual (Rp)</label>
+        <input id="prodPrice" type="number" class="input" placeholder="3500" />
+      </div>
+      <div class="field" style="flex:1;">
+        <label>Stok</label>
+        <input id="prodStock" type="number" class="input" placeholder="50" />
+      </div>
+    </div>
+    <div class="row" style="margin-top: 8px;">
+      <button id="btnDeleteProduk" class="btn btn-danger" style="display:none;">Hapus</button>
+      <button id="btnSaveProduk" class="btn btn-primary" style="flex:1;">💾 Simpan ke Cloud</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PEMBAYARAN -->
+<div id="bayarModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="between" style="margin-bottom: 10px;">
+      <b>Pembayaran Kasir</b>
+      <button id="btnCloseBayarModal" class="btn btn-danger btn-sm">Batal</button>
+    </div>
+    <div class="card" style="background:#f8fafc;">
+      <div class="between">
+        <span>Total Tagihan:</span>
+        <b id="bayarTotalText" style="font-size:20px; color:var(--primary);">Rp 0</b>
+      </div>
+    </div>
+    <div class="field">
+      <label>Uang Diterima (Rp)</label>
+      <input id="inputUangBayar" type="number" class="input" placeholder="Masukkan nominal uang" />
+      <div class="quick-cash" id="quickCashBox"></div>
+    </div>
+    <div class="between" style="margin: 12px 0; font-size: 16px;">
+      <span>Kembalian:</span>
+      <b id="kembalianText" style="color: var(--primary);">Rp 0</b>
+    </div>
+    <button id="btnProsesBayar" class="btn btn-primary btn-block" disabled>✅ Proses & Simpan Transaksi</button>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+  import {
+    getFirestore, collection, addDoc, updateDoc, deleteDoc, doc,
+    query, orderBy, limit, onSnapshot, writeBatch, increment, serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+  const FB_CFG_KEY = "kasir_fb_config_v1";
+  let db = null;
+  let activeConfig = null;
+  let productsList = [];
+  let cart = [];
+  let html5QrCode = null;
+  let scanMode = "kasir";
+  let scanCooldown = false;
+
+  const rupiah = (n) => "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID");
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.style.display = "block";
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => { t.style.display = "none"; }, 2800);
+  }
+
+  function playBeep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 1200;
+      gain.gain.value = 0.15;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      setTimeout(() => { osc.stop(); ctx.close(); }, 90);
+    } catch {}
+  }
+
+  // Ekstrak firebaseConfig secara otomatis dari teks yang ditempel user
+  function parseFirebaseConfig(raw) {
+    if (!raw) return null;
+    const keys = ["apiKey", "authDomain", "projectId", "storageBucket", "messagingSenderId", "appId"];
+    const result = {};
+    for (const k of keys) {
+      const match = raw.match(new RegExp(`["']?${k}["']?\\s*:\\s*["'\`]([^"'\`]+)["'\`]`));
+      if (match) result[k] = match[1].trim();
+    }
+    if (result.apiKey && result.projectId && result.appId) return result;
+    try {
+      const obj = JSON.parse(raw);
+      if (obj.apiKey && obj.projectId && obj.appId) return obj;
+    } catch {}
+    return null;
+  }
+
+  // Cek apakah ada config di URL (?cfg=...) untuk setup 1 klik di HP lain
+  const params = new URLSearchParams(window.location.search);
+  const urlCfg = params.get("cfg");
+  if (urlCfg) {
+    try {
+      const parsed = JSON.parse(atob(urlCfg));
+      if (parsed.apiKey && parsed.projectId) {
+        localStorage.setItem(FB_CFG_KEY, JSON.stringify(parsed));
+        window.history.replaceState({}, document.title, window.location.pathname);
+        showToast("☁️ Cloud otomatis terhubung dari link!");
+      }
+    } catch {}
+  }
+
+  // Muat konfigurasi tersimpan
+  try {
+    const saved = localStorage.getItem(FB_CFG_KEY);
+    if (saved) activeConfig = JSON.parse(saved);
+  } catch {}
+
+  const cloudModal = document.getElementById("cloudModal");
+  const cloudStatus = document.getElementById("cloudStatus");
+  const configWarning = document.getElementById("configWarning");
+
+  function openCloudModal() {
+    if (activeConfig) {
+      document.getElementById("rawFirebaseInput").value = JSON.stringify(activeConfig, null, 2);
+      document.getElementById("shareBox").style.display = "block";
+    } else {
+      document.getElementById("shareBox").style.display = "none";
+    }
+    cloudModal.classList.add("show");
+  }
+
+  cloudStatus.onclick = openCloudModal;
+  document.getElementById("btnOpenSetupBanner").onclick = openCloudModal;
+  document.getElementById("btnCloseCloudModal").onclick = () => cloudModal.classList.remove("show");
+
+  document.getElementById("btnSaveCloudConfig").onclick = () => {
+    const raw = document.getElementById("rawFirebaseInput").value.trim();
+    const cfg = parseFirebaseConfig(raw);
+    if (!cfg) {
+      return showToast("❌ Format firebaseConfig tidak terbaca! Pastikan menyalin apiKey, projectId, dan appId.");
+    }
+    localStorage.setItem(FB_CFG_KEY, JSON.stringify(cfg));
+    location.reload();
+  };
+
+  document.getElementById("btnCopyShareLink").onclick = async () => {
+    if (!activeConfig) return;
+    const encoded = btoa(JSON.stringify(activeConfig));
+    const shareUrl = `${location.origin}${location.pathname}?cfg=${encodeURIComponent(encoded)}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast("✅ Link disalin! Kirim ke WhatsApp HP lain.");
+    } catch {
+      prompt("Salin link ini untuk HP lain:", shareUrl);
+    }
+  };
+
+  document.getElementById("btnResetCloud").onclick = () => {
+    if (!confirm("Putuskan koneksi Cloud di HP ini?")) return;
+    localStorage.removeItem(FB_CFG_KEY);
+    location.reload();
+  };
+
+  if (!activeConfig) {
+    configWarning.style.display = "flex";
+    cloudStatus.textContent = "⚙️ Setup Cloud";
+    setTimeout(openCloudModal, 400);
+  } else {
+    try {
+      const app = initializeApp(activeConfig);
+      db = getFirestore(app);
+      cloudStatus.textContent = "☁️ Cloud Aktif";
+      listenCloudData();
+    } catch (e) {
+      cloudStatus.textContent = "❌ Error Cloud";
+      configWarning.style.display = "flex";
+      showToast("Gagal konek Firebase: " + e.message);
+    }
+  }
+
+  function listenCloudData() {
+    const qProd = query(collection(db, "products"), orderBy("name"));
+    onSnapshot(qProd, (snap) => {
+      productsList = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderProdukList();
+    }, (err) => {
+      showToast("⚠️ Pastikan Firestore Database sudah dibuat (Test Mode): " + err.message);
+    });
+
+    const qTrx = query(collection(db, "transactions"), orderBy("createdAt", "desc"), limit(50));
+    onSnapshot(qTrx, (snap) => {
+      const trxs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderRiwayat(trxs);
+    });
+  }
+
+  // Navigasi Tab
+  document.querySelectorAll(".nav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("page-" + btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  // ========================== KASIR & KERANJANG ==========================
+  function getTotalCart() {
+    return cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+  }
+
+  function addProductToCart(product) {
+    if ((product.stock || 0) <= 0) {
+      return { ok: false, msg: `⚠️ Stok "${product.name}" habis!` };
+    }
+    const existing = cart.find((c) => c.id === product.id);
+    if (existing) {
+      if (existing.qty + 1 > product.stock) {
+        return { ok: false, msg: `⚠️ Stok "${product.name}" maksimal ${product.stock}` };
+      }
+      existing.qty += 1;
+    } else {
+      cart.push({
+        id: product.id,
+        barcode: product.barcode,
+        name: product.name,
+        price: Number(product.price),
+        maxStock: Number(product.stock),
+        qty: 1
+      });
+    }
+    renderCart();
+    return {
+      ok: true,
+      msg: `✅ ${product.name} (${rupiah(product.price)}) • Total: ${rupiah(getTotalCart())}`
+    };
+  }
+
+  function renderCart() {
+    const el = document.getElementById("cartList");
+    const totalEl = document.getElementById("totalHarga");
+    const btnBayar = document.getElementById("btnBayar");
+    const btnClear = document.getElementById("btnClearCart");
+
+    totalEl.textContent = rupiah(getTotalCart());
+    btnBayar.disabled = cart.length === 0;
+    btnClear.style.display = cart.length > 0 ? "inline-flex" : "none";
+
+    if (cart.length === 0) {
+      el.innerHTML = `<div class="empty-state">Belum ada barang.<br/>Tekan <b>Scan Barcode</b> di bawah untuk mulai.</div>`;
+      return;
+    }
+
+    el.innerHTML = "";
+    cart.forEach((item, idx) => {
+      const row = document.createElement("div");
+      row.className = "cart-item";
+
+      const info = document.createElement("div");
+      const title = document.createElement("div");
+      title.style.fontWeight = "600";
+      title.textContent = item.name;
+      const sub = document.createElement("div");
+      sub.style.fontSize = "13px";
+      sub.style.color = "var(--muted)";
+      sub.textContent = `${rupiah(item.price)} x ${item.qty} = ${rupiah(item.price * item.qty)}`;
+      info.append(title, sub);
+
+      const qtyBox = document.createElement("div");
+      qtyBox.className = "qty-box";
+
+      const btnMin = document.createElement("button");
+      btnMin.className = "qty-btn";
+      btnMin.textContent = "−";
+      btnMin.onclick = () => {
+        if (item.qty > 1) item.qty--;
+        else cart.splice(idx, 1);
+        renderCart();
+      };
+
+      const qtyNum = document.createElement("span");
+      qtyNum.style.fontWeight = "700";
+      qtyNum.textContent = item.qty;
+
+      const btnPlus = document.createElement("button");
+      btnPlus.className = "qty-btn";
+      btnPlus.textContent = "+";
+      btnPlus.onclick = () => {
+        if (item.qty < item.maxStock) {
+          item.qty++;
+          renderCart();
+        } else {
+          showToast("Melebihi stok tersedia!");
+        }
+      };
+
+      qtyBox.append(btnMin, qtyNum, btnPlus);
+      row.append(info, qtyBox);
+      el.appendChild(row);
+    });
+  }
+
+  document.getElementById("btnClearCart").onclick = () => {
+    cart = [];
+    renderCart();
+  };
+
+  const manualInput = document.getElementById("manualSearch");
+  const quickRes = document.getElementById("quickSearchResult");
+
+  manualInput.addEventListener("input", () => {
+    const q = manualInput.value.trim().toLowerCase();
+    quickRes.innerHTML = "";
+    if (!q) return;
+    const matches = productsList
+      .filter((p) => p.name.toLowerCase().includes(q) || (p.barcode || "").toLowerCase().includes(q))
+      .slice(0, 5);
+
+    matches.forEach((p) => {
+      const btn = document.createElement("button");
+      btn.className = "btn btn-outline btn-sm btn-block";
+      btn.style.justifyContent = "space-between";
+      btn.style.marginBottom = "4px";
+      btn.textContent = `${p.name} (Stok: ${p.stock})`;
+      const sp = document.createElement("b");
+      sp.textContent = rupiah(p.price);
+      btn.appendChild(sp);
+      btn.onclick = () => {
+        const res = addProductToCart(p);
+        showToast(res.msg);
+        manualInput.value = "";
+        quickRes.innerHTML = "";
+      };
+      quickRes.appendChild(btn);
+    });
+  });
+
+  document.getElementById("btnCariTambah").onclick = () => {
+    const code = manualInput.value.trim();
+    if (!code) return;
+    const found = productsList.find((p) => p.barcode === code);
+    if (!found) return showToast("❌ Barcode tidak ditemukan!");
+    const res = addProductToCart(found);
+    showToast(res.msg);
+    manualInput.value = "";
+    quickRes.innerHTML = "";
+  };
+
+  // ========================== PEMBAYARAN ==========================
+  const bayarModal = document.getElementById("bayarModal");
+  const inputUangBayar = document.getElementById("inputUangBayar");
+  const kembalianText = document.getElementById("kembalianText");
+  const btnProsesBayar = document.getElementById("btnProsesBayar");
+
+  function updateKembalian() {
+    const total = getTotalCart();
+    const uang = Number(inputUangBayar.value) || 0;
+    const kembali = uang - total;
+    if (kembali >= 0) {
+      kembalianText.textContent = rupiah(kembali);
+      kembalianText.style.color = "var(--primary)";
+      btnProsesBayar.disabled = false;
+    } else {
+      kembalianText.textContent = "Kurang " + rupiah(Math.abs(kembali));
+      kembalianText.style.color = "var(--danger)";
+      btnProsesBayar.disabled = true;
+    }
+  }
+
+  document.getElementById("btnBayar").onclick = () => {
+    const total = getTotalCart();
+    document.getElementById("bayarTotalText").textContent = rupiah(total);
+    inputUangBayar.value = "";
+
+    const qc = document.getElementById("quickCashBox");
+    qc.innerHTML = "";
+    [total, 10000, 20000, 50000, 100000].forEach((nom, i) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "chip";
+      chip.textContent = i === 0 ? "Uang Pas" : rupiah(nom);
+      chip.onclick = () => {
+        inputUangBayar.value = nom;
+        updateKembalian();
+      };
+      qc.appendChild(chip);
+    });
+
+    updateKembalian();
+    bayarModal.classList.add("show");
+  };
+
+  inputUangBayar.addEventListener("input", updateKembalian);
+  document.getElementById("btnCloseBayarModal").onclick = () => bayarModal.classList.remove("show");
+
+  btnProsesBayar.onclick = async () => {
+    if (!db) return openCloudModal();
+    const total = getTotalCart();
+    const paid = Number(inputUangBayar.value) || 0;
+    const change = paid - total;
+    if (change < 0) return;
+
+    btnProsesBayar.disabled = true;
+    btnProsesBayar.textContent = "Menyimpan ke Cloud...";
+    try {
+      const batch = writeBatch(db);
+      const trxRef = doc(collection(db, "transactions"));
+      batch.set(trxRef, {
+        total,
+        paid,
+        change,
+        createdAt: serverTimestamp(),
+        items: cart.map((c) => ({
+          productId: c.id,
+          barcode: c.barcode,
+          name: c.name,
+          price: c.price,
+          qty: c.qty,
+          subtotal: c.price * c.qty
+        }))
+      });
+
+      cart.forEach((c) => {
+        batch.update(doc(db, "products", c.id), {
+          stock: increment(-c.qty)
+        });
+      });
+
+      await batch.commit();
+      cart = [];
+      renderCart();
+      bayarModal.classList.remove("show");
+      showToast("✅ Transaksi tersimpan di Cloud! Kembalian: " + rupiah(change));
+    } catch (e) {
+      showToast("❌ Gagal simpan: " + e.message);
+    } finally {
+      btnProsesBayar.disabled = false;
+      btnProsesBayar.textContent = "✅ Proses & Simpan Transaksi";
+    }
+  };
+
+  // ========================== PRODUK ==========================
+  const produkModal = document.getElementById("produkModal");
+  const searchProduk = document.getElementById("searchProduk");
+
+  function renderProdukList() {
+    const el = document.getElementById("produkList");
+    const q = searchProduk.value.trim().toLowerCase();
+    const filtered = productsList.filter(
+      (p) => (p.name || "").toLowerCase().includes(q) || (p.barcode || "").toLowerCase().includes(q)
+    );
+
+    if (filtered.length === 0) {
+      el.innerHTML = `<div class="empty-state">Belum ada produk di Cloud.<br/>Tekan <b>+ Produk</b> untuk menambah.</div>`;
+      return;
+    }
+
+    el.innerHTML = "";
+    filtered.forEach((p) => {
+      const card = document.createElement("div");
+      card.className = "card between";
+      card.style.cursor = "pointer";
+      card.onclick = () => openProdukModal(p);
+
+      const left = document.createElement("div");
+      const name = document.createElement("div");
+      name.style.fontWeight = "700";
+      name.textContent = p.name;
+      const meta = document.createElement("div");
+      meta.style.fontSize = "12px";
+      meta.style.color = "var(--muted)";
+      meta.textContent = `Barcode: ${p.barcode} • Stok: ${p.stock}`;
+      left.append(name, meta);
+
+      const right = document.createElement("b");
+      right.style.color = "var(--primary)";
+      right.textContent = rupiah(p.price);
+
+      card.append(left, right);
+      el.appendChild(card);
+    });
+  }
+
+  searchProduk.addEventListener("input", renderProdukList);
+
+  function openProdukModal(prod = null) {
+    if (!db) {
+      showToast("Hubungkan Firebase Cloud terlebih dahulu!");
+      return openCloudModal();
+    }
+    document.getElementById("produkModalTitle").textContent = prod ? "Edit Produk" : "Tambah Produk Baru";
+    document.getElementById("prodId").value = prod ? prod.id : "";
+    document.getElementById("prodBarcode").value = prod ? prod.barcode : "";
+    document.getElementById("prodName").value = prod ? prod.name : "";
+    document.getElementById("prodPrice").value = prod ? prod.price : "";
+    document.getElementById("prodStock").value = prod ? prod.stock : "";
+    document.getElementById("btnDeleteProduk").style.display = prod ? "inline-flex" : "none";
+    produkModal.classList.add("show");
+  }
+
+  document.getElementById("btnTambahProduk").onclick = () => openProdukModal(null);
+  document.getElementById("btnCloseProdukModal").onclick = () => produkModal.classList.remove("show");
+
+  document.getElementById("btnSaveProduk").onclick = async () => {
+    if (!db) return openCloudModal();
+    const id = document.getElementById("prodId").value;
+    const barcode = document.getElementById("prodBarcode").value.trim();
+    const name = document.getElementById("prodName").value.trim();
+    const price = Number(document.getElementById("prodPrice").value);
+    const stock = Number(document.getElementById("prodStock").value);
+
+    if (!barcode || !name || price <= 0) {
+      return showToast("Lengkapi barcode, nama, dan harga!");
+    }
+
+    try {
+      const payload = { barcode, name, price, stock, updatedAt: serverTimestamp() };
+      if (id) {
+        await updateDoc(doc(db, "products", id), payload);
+        showToast("✅ Produk diperbarui di Cloud");
+      } else {
+        await addDoc(collection(db, "products"), payload);
+        showToast("✅ Produk ditambahkan ke Cloud");
+      }
+      produkModal.classList.remove("show");
+    } catch (e) {
+      showToast("❌ Gagal simpan: " + e.message);
+    }
+  };
+
+  document.getElementById("btnDeleteProduk").onclick = async () => {
+    const id = document.getElementById("prodId").value;
+    if (!id || !confirm("Yakin hapus produk ini dari Cloud?")) return;
+    try {
+      await deleteDoc(doc(db, "products", id));
+      produkModal.classList.remove("show");
+      showToast("Produk dihapus");
+    } catch (e) {
+      showToast("Gagal hapus: " + e.message);
+    }
+  };
+
+  // ========================== RIWAYAT ==========================
+  function renderRiwayat(trxs) {
+    const el = document.getElementById("riwayatList");
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    let omzetToday = 0;
+    let countToday = 0;
+
+    trxs.forEach((t) => {
+      const dt = t.createdAt?.toDate ? t.createdAt.toDate() : null;
+      if (dt && dt >= today) {
+        omzetToday += Number(t.total || 0);
+        countToday++;
+      }
+    });
+
+    document.getElementById("omzetHariIni").textContent = rupiah(omzetToday);
+    document.getElementById("jumlahTrxHariIni").textContent = `${countToday} transaksi hari ini`;
+
+    if (trxs.length === 0) {
+      el.innerHTML = `<div class="empty-state">Belum ada transaksi.</div>`;
+      return;
+    }
+
+    el.innerHTML = "";
+    trxs.forEach((t) => {
+      const card = document.createElement("div");
+      card.className = "card";
+      const dt = t.createdAt?.toDate ? t.createdAt.toDate() : null;
+      const waktu = dt ? dt.toLocaleString("id-ID") : "Menyinkronkan...";
+
+      const top = document.createElement("div");
+      top.className = "between";
+      const total = document.createElement("b");
+      total.textContent = rupiah(t.total);
+      const timeEl = document.createElement("span");
+      timeEl.style.fontSize = "12px";
+      timeEl.style.color = "var(--muted)";
+      timeEl.textContent = waktu;
+      top.append(total, timeEl);
+
+      const itemsText = document.createElement("div");
+      itemsText.style.fontSize = "13px";
+      itemsText.style.color = "var(--muted)";
+      itemsText.style.marginTop = "6px";
+      itemsText.textContent = (t.items || []).map((i) => `${i.name} (${i.qty}x)`).join(", ");
+
+      card.append(top, itemsText);
+      el.appendChild(card);
+    });
+  }
+
+  // ========================== KAMERA SCANNER ==========================
+  const scannerModal = document.getElementById("scannerModal");
+  const scanStatus = document.getElementById("scanStatus");
+  const btnDoneScan = document.getElementById("btnDoneScan");
+
+  async function openScanner(mode) {
+    if (!db) {
+      showToast("Hubungkan Firebase Cloud terlebih dahulu!");
+      return openCloudModal();
+    }
+    scanMode = mode;
+    scanCooldown = false;
+    document.getElementById("scannerTitle").textContent =
+      mode === "kasir" ? "Scan Barang Belanja" : "Scan Barcode Produk";
+    btnDoneScan.style.display = mode === "kasir" ? "block" : "none";
+    scanStatus.textContent = "Membuka kamera...";
+    scannerModal.classList.add("show");
+
+    try {
+      html5QrCode = new window.Html5Qrcode("reader");
+      await html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 250, height: 150 } },
+        async (decodedText) => {
+          if (scanCooldown) return;
+          scanCooldown = true;
+          playBeep();
+
+          if (scanMode === "produk") {
+            await closeScanner();
+            document.getElementById("prodBarcode").value = decodedText;
+            const exist = productsList.find((p) => p.barcode === decodedText);
+            if (exist) {
+              openProdukModal(exist);
+              showToast("Produk sudah ada! Mode Edit dibuka.");
+            } else {
+              showToast("Barcode terisi: " + decodedText);
+            }
+          } else {
+            const found = productsList.find((p) => p.barcode === decodedText);
+            if (!found) {
+              scanStatus.textContent = `❌ Barcode "${decodedText}" belum terdaftar!`;
+            } else {
+              const res = addProductToCart(found);
+              scanStatus.textContent = res.msg;
+            }
+            setTimeout(() => { scanCooldown = false; }, 1300);
+          }
+        },
+        () => {}
+      );
+      scanStatus.textContent = "Arahkan kamera ke barcode barang";
+    } catch (e) {
+      scanStatus.textContent = "❌ Gagal buka kamera (pastikan link HTTPS & izin kamera aktif).";
+    }
+  }
+
+  async function closeScanner() {
+    if (html5QrCode) {
+      try {
+        if (html5QrCode.isScanning) await html5QrCode.stop();
+        html5QrCode.clear();
+      } catch {}
+      html5QrCode = null;
+    }
+    scannerModal.classList.remove("show");
+  }
+
+  document.getElementById("btnScanKasir").onclick = () => openScanner("kasir");
+  document.getElementById("btnScanForProduk").onclick = () => openScanner("produk");
+  document.getElementById("btnCloseScanner").onclick = closeScanner;
+  btnDoneScan.onclick = closeScanner;
+</script>
+</body>
+</html>
