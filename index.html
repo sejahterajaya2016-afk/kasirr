@@ -80,9 +80,9 @@
     @media(min-width:640px) { .modal-backdrop { align-items:center; padding:16px; } .modal-sheet { border-radius:18px !important; } }
     .modal-sheet { background:#fff; width:100%; max-width:560px; border-radius:18px 18px 0 0; padding:15px; max-height:94dvh; overflow-y:auto; display:flex; flex-direction:column; gap:10px; box-shadow:0 24px 60px -20px rgba(15,23,42,.45); }
     .modal-sheet-lg { max-width:680px; }
-    .scanner-box { width:100%; height:220px; border-radius:12px; overflow:hidden; background:#020617; position:relative; flex-shrink:0; }
-    #reader { width:100%; height:100%; }
-    #reader video { width:100% !important; height:100% !important; object-fit:cover !important; display:block; }
+    .scanner-box { width:100%; min-height:220px; max-height:260px; border-radius:12px; overflow:hidden; background:#020617; position:relative; flex-shrink:0; display:block; }
+    #reader { width:100%; display:block; }
+    #reader video { width:100% !important; max-height:260px; object-fit:cover; display:block; }
     .scan-overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:16px; background:rgba(15,23,42,.88); color:#fff; z-index:5; }
     .diag-box { background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:11px; font-size:12px; color:#78350f; }
     .diag-box code { display:block; font-family:ui-monospace,monospace; word-break:break-all; margin:4px 0 6px; color:#92400e; }
@@ -104,7 +104,7 @@
       #receiptPrintArea { position:fixed; left:0; top:0; width:78mm; border:none; font-size:12px; padding:4mm; background:#fff !important; color:#000 !important; }
     }
   </style>
-<script src="/_aistudio-iframe.js?v=b4dec409"></script></head>
+</head>
 <body>
 <div class="app-shell">
   <header>
@@ -118,7 +118,6 @@
       <button id="btnMetaCloud" class="meta-link">Hubungkan Firebase Cloud</button>
     </div>
 
-    <!-- PAGE: KASIR -->
     <section id="page-kasir" class="page active" style="padding-bottom:72px;">
       <div class="kasir-grid">
         <div>
@@ -166,7 +165,6 @@
       </div>
     </section>
 
-    <!-- PAGE: PRODUK -->
     <section id="page-produk" class="page">
       <div class="card">
         <div class="row" style="flex-wrap:wrap;margin-bottom:10px;">
@@ -183,7 +181,6 @@
       <div id="produkList"></div>
     </section>
 
-    <!-- PAGE: RIWAYAT -->
     <section id="page-riwayat" class="page">
       <div class="card summary-card">
         <div class="summary-grid">
@@ -198,7 +195,6 @@
       <div id="riwayatList"></div>
     </section>
 
-    <!-- PAGE: KAMERA & DIAGNOSTIK -->
     <section id="page-kamera" class="page">
       <div class="card">
         <div class="between" style="margin-bottom:10px;">
@@ -235,7 +231,6 @@
   </nav>
 </div>
 
-<!-- MODAL: SCANNER -->
 <div id="scannerModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="between">
@@ -311,7 +306,6 @@
   </div>
 </div>
 
-<!-- MODAL: IMPORT NOTA TEKS -->
 <div id="notaModal" class="modal-backdrop">
   <div class="modal-sheet modal-sheet-lg">
     <div class="between">
@@ -336,7 +330,6 @@
   </div>
 </div>
 
-<!-- MODAL: PRODUK -->
 <div id="produkModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="between">
@@ -386,7 +379,6 @@
   </div>
 </div>
 
-<!-- MODAL: BAYAR -->
 <div id="bayarModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="between">
@@ -406,7 +398,6 @@
   </div>
 </div>
 
-<!-- MODAL: STRUK -->
 <div id="receiptModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="between">
@@ -422,7 +413,6 @@
   </div>
 </div>
 
-<!-- MODAL: PENGATURAN & CLOUD -->
 <div id="cloudModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="between">
@@ -491,17 +481,14 @@
   const roundUp500 = (n) => (n > 0 ? Math.ceil(n / 500) * 500 : 0);
 
   function showToast(msg) {
-    const t = $("toast");
-    t.textContent = msg;
-    t.style.display = "block";
+    const t = $("toast"); t.textContent = msg; t.style.display = "block";
     clearTimeout(window._tt);
     window._tt = setTimeout(() => { t.style.display = "none"; }, 2800);
   }
 
   function unlockAudio() {
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       if (!audioCtx) audioCtx = new AC();
       if (audioCtx.state === "suspended") audioCtx.resume();
       const b = audioCtx.createBuffer(1, 1, 22050), s = audioCtx.createBufferSource();
@@ -512,8 +499,7 @@
   function playBeep(type = "ok") {
     if (!soundEnabled) return;
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       if (!audioCtx) audioCtx = new AC();
       if (audioCtx.state === "suspended") audioCtx.resume();
       const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -554,7 +540,6 @@
     });
   }
 
-  // ---- DIAGNOSTIK KAMERA ----
   async function getEnvInfo() {
     const ua = navigator.userAgent || "";
     const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -568,21 +553,13 @@
     else if (/Chrome|Chromium/i.test(ua)) browser = "Chrome";
     else if (/Firefox/i.test(ua)) browser = "Firefox";
     let perm = "unknown";
-    try {
-      if (navigator.permissions?.query) {
-        const st = await navigator.permissions.query({ name: "camera" });
-        perm = st.state;
-      }
-    } catch {}
+    try { if (navigator.permissions?.query) perm = (await navigator.permissions.query({ name: "camera" })).state; } catch {}
     return {
       device: isIOS ? "iPhone / iPad" : isAndroid ? "HP Android" : "Laptop / Desktop",
       browser, isIOS, isAndroid, isInApp,
-      https: Boolean(window.isSecureContext),
-      protocol: location.protocol,
-      hasMedia: Boolean(navigator.mediaDevices?.getUserMedia),
-      perm,
-      inIframe: window.self !== window.top,
-      libLoaded: typeof window.Html5Qrcode === "function"
+      https: Boolean(window.isSecureContext), protocol: location.protocol,
+      hasMedia: Boolean(navigator.mediaDevices?.getUserMedia), perm,
+      inIframe: window.self !== window.top, libLoaded: typeof window.Html5Qrcode === "function"
     };
   }
 
@@ -590,44 +567,35 @@
     const name = String(err?.name || "").trim();
     const msg = String(err?.message || err || "Gagal membuka kamera").trim();
     const low = (name + " " + msg).toLowerCase();
-    if (!env.libLoaded) {
-      return { code: "ScannerLibMissing", title: "Library scanner gagal dimuat", raw: msg, tips: ["Periksa koneksi internet Anda lalu muat ulang halaman.", "Sementara pakai tombol Jepret Foto Barcode di bawah."] };
-    }
-    if (!env.https) {
-      return { code: "InsecureContext", title: "Halaman belum HTTPS", raw: msg, tips: ["Buka lewat alamat https:// (contoh: GitHub Pages).", "Gunakan tombol Jepret Foto Barcode sebagai cadangan."] };
-    }
-    if (env.isInApp) {
-      return { code: "InAppBrowser", title: "Dibuka di browser dalam aplikasi", raw: msg, tips: ["Pilih 'Buka di Safari' atau 'Buka di Chrome' dari menu titik tiga.", "Atau langsung tekan Jepret Foto Barcode di bawah."] };
-    }
+    if (!env.libLoaded) return { code: "ScannerLibMissing", title: "Library scanner gagal dimuat", raw: msg, tips: ["Periksa koneksi internet lalu refresh.", "Pakai tombol Jepret Foto Barcode."] };
+    if (!env.https) return { code: "InsecureContext", title: "Halaman belum HTTPS", raw: msg, tips: ["Buka lewat alamat https:// (GitHub Pages).", "Gunakan Jepret Foto Barcode."] };
+    if (env.inIframe) return { code: "BlockedInIframe", title: "Dibuka di dalam Iframe Preview", raw: msg, tips: ["Buka langsung link https://sejahterajaya2016-afk.github.io/kasirr/ di tab browser.", "Atau tekan Jepret Foto Barcode."] };
+    if (env.isInApp) return { code: "InAppBrowser", title: "Dibuka di browser dalam aplikasi", raw: msg, tips: ["Pilih 'Buka di Safari' atau 'Buka di Chrome'.", "Atau tekan Jepret Foto Barcode."] };
     if (low.includes("notallowed") || low.includes("permission") || low.includes("denied")) {
       return {
-        code: name || "NotAllowedError",
-        title: "Izin kamera diblokir atau ditolak",
-        raw: name + ": " + msg,
+        code: name || "NotAllowedError", title: "Izin kamera diblokir atau ditolak", raw: (name ? name + ": " : "") + msg,
         tips: env.isIOS
-          ? ["Buka Pengaturan iPhone -> pilih " + (env.browser.includes("Chrome") ? "Chrome" : "Safari") + " -> nyalakan Camera (Hijau).", "Tutup tab lalu buka ulang langsung di Safari/Chrome.", "Jika tetap terblokir, tekan Jepret Foto Barcode (pasti bisa di iPhone)."]
-          : ["Klik ikon gembok/kamera di address bar lalu pilih Izinkan (Allow).", "Periksa pengaturan Privacy kamera HP/Windows.", "Atau tekan Jepret Foto Barcode di bawah."]
+          ? ["Buka Pengaturan iPhone -> pilih " + (env.browser.includes("Chrome") ? "Chrome" : "Safari") + " -> nyalakan Camera (Hijau).", "Tutup tab lalu buka ulang langsung di Safari/Chrome.", "Atau tekan Jepret Foto Barcode."]
+          : ["Klik ikon gembok di sebelah alamat web -> Izinkan Kamera.", "Cek Privacy Kamera Windows/HP.", "Atau tekan Jepret Foto Barcode."]
       };
     }
     if (low.includes("notfound") || low.includes("device not found") || low.includes("no camera")) {
-      return { code: name || "NotFoundError", title: "Kamera tidak ditemukan", raw: name + ": " + msg, tips: ["Jika di laptop, pastikan ada webcam dan tidak dimatikan.", "Atau pakai tombol Galeri / Ketik barcode manual."] };
+      return { code: name || "NotFoundError", title: "Kamera tidak ditemukan", raw: msg, tips: ["Pastikan webcam/kamera menyala.", "Gunakan Galeri atau Ketik barcode."] };
     }
     if (low.includes("notreadable") || low.includes("could not start") || low.includes("in use")) {
-      return { code: name || "NotReadableError", title: "Kamera dipakai aplikasi lain", raw: name + ": " + msg, tips: ["Tutup aplikasi Kamera, WhatsApp Video, Zoom, atau tab lain.", "Tekan Coba Lagi Kamera atau pakai Jepret Foto Barcode."] };
+      return { code: name || "NotReadableError", title: "Kamera sedang dipakai aplikasi lain", raw: msg, tips: ["Tutup aplikasi Kamera/Zoom/WA Video/tab lain.", "Tekan Coba Lagi Kamera."] };
     }
-    return { code: name || "CameraError", title: "Kamera live gagal dibuka", raw: (name ? name + ": " : "") + msg, tips: ["Tekan Jepret Foto Barcode di bawah (pakai kamera bawaan HP).", "Jika di iPhone, pastikan izin Camera menyala di Pengaturan."] };
+    return { code: name || "CameraError", title: "Kamera live gagal dibuka", raw: (name ? name + ": " : "") + msg, tips: ["Gunakan tombol Jepret Foto Barcode di bawah.", "Pastikan izin Camera diaktifkan."] };
   }
 
-  // ---- DECODER FOTO BARCODE (MULTI-PASS) ----
   async function decodeBarcodeFromFile(file) {
-    if (typeof window.Html5Qrcode !== "function") throw new Error("Library scanner belum termuat. Periksa koneksi internet.");
+    if (typeof window.Html5Qrcode !== "function") throw new Error("Library scanner belum termuat.");
     const img = await new Promise((res, rej) => {
       const u = URL.createObjectURL(file), i = new Image();
       i.onload = () => { URL.revokeObjectURL(u); res(i); };
-      i.onerror = () => { URL.revokeObjectURL(u); rej(new Error("File bukan gambar yang valid.")); };
+      i.onerror = () => { URL.revokeObjectURL(u); rej(new Error("File bukan gambar valid.")); };
       i.src = u;
     });
-
     function makeCanvas(maxDim, crop = 1, rot = 0, contrast = false) {
       const sw = Math.round(img.naturalWidth * crop), sh = Math.round(img.naturalHeight * crop);
       const sx = Math.round((img.naturalWidth - sw) / 2), sy = Math.round((img.naturalHeight - sh) / 2);
@@ -635,8 +603,7 @@
       const dw = Math.max(1, Math.round(sw * sc)), dh = Math.max(1, Math.round(sh * sc));
       const c = document.createElement("canvas");
       c.width = rot === 90 ? dh : dw; c.height = rot === 90 ? dw : dh;
-      const ctx = c.getContext("2d");
-      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+      const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
       ctx.save();
       if (rot === 90) { ctx.translate(c.width, 0); ctx.rotate(Math.PI / 2); }
       ctx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
@@ -652,71 +619,42 @@
       }
       return c;
     }
-
-    const attempts = [
-      makeCanvas(1400, 1, 0, false),
-      makeCanvas(1280, 0.7, 0, false),
-      makeCanvas(1280, 0.8, 0, true),
-      makeCanvas(1280, 1, 90, false)
-    ];
-
+    const attempts = [makeCanvas(1400, 1, 0, false), makeCanvas(1280, 0.7, 0, false), makeCanvas(1280, 0.8, 0, true), makeCanvas(1280, 1, 90, false)];
     if ("BarcodeDetector" in window) {
       try {
         const det = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"] });
-        for (const c of attempts) {
-          try {
-            const found = await det.detect(c);
-            if (found && found[0]?.rawValue) return found[0].rawValue.trim();
-          } catch {}
-        }
+        for (const c of attempts) { try { const f = await det.detect(c); if (f && f[0]?.rawValue) return f[0].rawValue.trim(); } catch {} }
       } catch {}
     }
-
     const reader = new window.Html5Qrcode("photoReaderHidden", { verbose: false });
-    for (const c of attempts) {
-      try {
-        const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.92));
-        if (!blob) continue;
-        const f = new File([blob], "scan.jpg", { type: "image/jpeg" });
-        const txt = await reader.scanFile(f, false);
-        if (txt && txt.trim()) return txt.trim();
-      } catch {}
-    }
     try {
-      const raw = await reader.scanFile(file, false);
-      if (raw && raw.trim()) return raw.trim();
-    } catch {}
-    throw new Error("Barcode belum terbaca di foto. Coba lebih dekat, lurus, dan cukup cahaya.");
+      for (const c of attempts) {
+        try {
+          const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.92)); if (!blob) continue;
+          const txt = await reader.scanFile(new File([blob], "scan.jpg", { type: "image/jpeg" }), false);
+          if (txt && txt.trim()) return txt.trim();
+        } catch {}
+      }
+      try { const raw = await reader.scanFile(file, false); if (raw && raw.trim()) return raw.trim(); } catch {}
+    } finally { try { reader.clear(); } catch {} }
+    throw new Error("Barcode belum terbaca di foto. Coba lebih dekat, lurus, dan terang.");
   }
 
-  // ---- DATA LAYER (CLOUD ATAU MODE LOKAL) ----
   function saveLocal() {
     if (!activeConfig) {
       localStorage.setItem(LOCAL_PROD_KEY, JSON.stringify(productsList));
       localStorage.setItem(LOCAL_TRX_KEY, JSON.stringify(transactionsList));
     }
   }
-
   function loadLocal() {
-    try {
-      const p = JSON.parse(localStorage.getItem(LOCAL_PROD_KEY) || "null");
-      productsList = Array.isArray(p) ? p : DEFAULT_PRODUCTS.map((x) => ({ ...x }));
-    } catch { productsList = DEFAULT_PRODUCTS.map((x) => ({ ...x })); }
-    try {
-      const t = JSON.parse(localStorage.getItem(LOCAL_TRX_KEY) || "null");
-      transactionsList = Array.isArray(t) ? t : [];
-    } catch { transactionsList = []; }
+    try { const p = JSON.parse(localStorage.getItem(LOCAL_PROD_KEY) || "null"); productsList = Array.isArray(p) ? p : DEFAULT_PRODUCTS.map((x) => ({ ...x })); } catch { productsList = DEFAULT_PRODUCTS.map((x) => ({ ...x })); }
+    try { const t = JSON.parse(localStorage.getItem(LOCAL_TRX_KEY) || "null"); transactionsList = Array.isArray(t) ? t : []; } catch { transactionsList = []; }
     renderAll();
   }
-
   function parseFirebaseConfig(raw) {
     if (!raw) return null;
-    const keys = ["apiKey", "authDomain", "projectId", "storageBucket", "messagingSenderId", "appId"];
-    const r = {};
-    for (const k of keys) {
-      const m = raw.match(new RegExp(`["']?${k}["']?\\s*:\\s*["'\`]([^"'\`]+)["'\`]`));
-      if (m) r[k] = m[1].trim();
-    }
+    const keys = ["apiKey", "authDomain", "projectId", "storageBucket", "messagingSenderId", "appId"], r = {};
+    for (const k of keys) { const m = raw.match(new RegExp(`["']?${k}["']?\\s*:\\s*["'\`]([^"'\`]+)["'\`]`)); if (m) r[k] = m[1].trim(); }
     if (r.apiKey && r.projectId && r.appId) return r;
     try { const o = JSON.parse(raw); if (o.apiKey && o.projectId && o.appId) return o; } catch {}
     return null;
@@ -733,10 +671,8 @@
       }
     } catch {}
   }
-
   try { const s = localStorage.getItem(FB_CFG_KEY); if (s) activeConfig = JSON.parse(s); } catch {}
-  $("headerStoreName").textContent = storeName;
-  $("inputStoreName").value = storeName;
+  $("headerStoreName").textContent = storeName; $("inputStoreName").value = storeName;
 
   function updateModeBar() {
     $("modeInfo").textContent = activeConfig
@@ -747,36 +683,25 @@
 
   if (activeConfig) {
     try {
-      const app = initializeApp(activeConfig);
-      db = getFirestore(app);
+      db = getFirestore(initializeApp(activeConfig));
       onSnapshot(query(collection(db, "products"), orderBy("name")), (snap) => {
-        productsList = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        renderAll();
+        productsList = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderAll();
       }, (err) => showToast("Error Firestore: " + err.message));
       onSnapshot(query(collection(db, "transactions"), orderBy("createdAt", "desc"), limit(60)), (snap) => {
-        transactionsList = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        renderRiwayat(); updateModeBar();
+        transactionsList = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderRiwayat(); updateModeBar();
       });
-    } catch (e) {
-      showToast("Gagal konek Cloud: " + e.message);
-      activeConfig = null; loadLocal();
-    }
-  } else {
-    loadLocal();
-  }
+    } catch (e) { showToast("Gagal konek Cloud: " + e.message); activeConfig = null; loadLocal(); }
+  } else loadLocal();
 
-  // ---- NAVIGATION ----
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.onclick = () => {
       document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
       document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
-      btn.classList.add("active");
-      $("page-" + btn.dataset.tab).classList.add("active");
+      btn.classList.add("active"); $("page-" + btn.dataset.tab).classList.add("active");
       if (btn.dataset.tab === "kamera") runDiagCheck();
     };
   });
 
-  // ---- RENDERERS ----
   function renderAll() { renderQuickPick(); renderCart(); renderProdukList(); renderRiwayat(); updateModeBar(); }
   const getTotalCart = () => cart.reduce((s, i) => s + i.price * i.qty, 0);
   const getTotalItems = () => cart.reduce((s, i) => s + i.qty, 0);
@@ -785,12 +710,8 @@
     const st = Number(p.stock || 0);
     if (st <= 0) return { ok: false, msg: `Stok "${p.name}" habis!` };
     const ex = cart.find((c) => c.id === p.id);
-    if (ex) {
-      if (ex.qty + 1 > st) return { ok: false, msg: `Stok "${p.name}" maksimal ${st}` };
-      ex.qty++;
-    } else {
-      cart.push({ id: p.id, barcode: p.barcode, name: p.name, price: Number(p.price), maxStock: st, image: p.image || "", qty: 1 });
-    }
+    if (ex) { if (ex.qty + 1 > st) return { ok: false, msg: `Stok "${p.name}" maksimal ${st}` }; ex.qty++; }
+    else cart.push({ id: p.id, barcode: p.barcode, name: p.name, price: Number(p.price), maxStock: st, image: p.image || "", qty: 1 });
     renderCart();
     return { ok: true, title: p.name, sub: `${rupiah(p.price)} masuk keranjang`, msg: `${p.name} (${rupiah(p.price)})` };
   }
@@ -800,21 +721,13 @@
     const list = productsList.filter((p) => !q || (p.name || "").toLowerCase().includes(q) || (p.barcode || "").toLowerCase().includes(q));
     $("kasirProdCount").textContent = `${list.length} barang`;
     const grid = $("quickPickGrid"); grid.innerHTML = "";
-    if (!list.length) {
-      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Produk tidak ditemukan.</div>`;
-      return;
-    }
+    if (!list.length) { grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Produk tidak ditemukan.</div>`; return; }
     list.forEach((p) => {
-      const st = Number(p.stock || 0);
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "quick-card" + (st <= 0 ? " disabled" : "");
-      card.disabled = st <= 0;
+      const st = Number(p.stock || 0), card = document.createElement("button");
+      card.type = "button"; card.className = "quick-card" + (st <= 0 ? " disabled" : ""); card.disabled = st <= 0;
       const top = document.createElement("div"); top.className = "between";
-      const sp = document.createElement("span");
-      sp.className = "quick-stock " + (st <= 0 ? "stok-out" : st <= 5 ? "stok-low" : "");
-      sp.textContent = st <= 0 ? "Habis" : `Stok ${st}`;
-      top.append(createThumb(p.image), sp);
+      const sp = document.createElement("span"); sp.className = "quick-stock " + (st <= 0 ? "stok-out" : st <= 5 ? "stok-low" : "");
+      sp.textContent = st <= 0 ? "Habis" : `Stok ${st}`; top.append(createThumb(p.image), sp);
       const nm = document.createElement("div"); nm.className = "quick-name"; nm.textContent = p.name;
       const pr = document.createElement("div"); pr.className = "quick-price"; pr.textContent = rupiah(p.price);
       card.append(top, nm, pr);
@@ -824,10 +737,7 @@
   }
 
   function buildCartRows(el, compact) {
-    if (!cart.length) {
-      el.innerHTML = `<div class="empty-state">${compact ? "Belum ada barang yang di-scan." : "Keranjang masih kosong. Ketuk produk atau tekan Scan."}</div>`;
-      return;
-    }
+    if (!cart.length) { el.innerHTML = `<div class="empty-state">${compact ? "Belum ada barang yang di-scan." : "Keranjang masih kosong. Ketuk produk atau tekan Scan."}</div>`; return; }
     el.innerHTML = "";
     cart.forEach((item, idx) => {
       const row = document.createElement("div"); row.className = "cart-item";
@@ -848,43 +758,32 @@
 
   function renderCart() {
     const tot = getTotalCart(), cnt = getTotalItems();
-    $("totalHarga").textContent = rupiah(tot);
-    $("totalItemsLabel").textContent = `Total (${cnt} barang)`;
-    $("scanTotalText").textContent = rupiah(tot);
-    $("scanLiveCount").textContent = `${cnt} barang`;
-    $("btnBayar").disabled = cart.length === 0;
-    $("btnBayarFromScan").disabled = cart.length === 0;
+    $("totalHarga").textContent = rupiah(tot); $("totalItemsLabel").textContent = `Total (${cnt} barang)`;
+    $("scanTotalText").textContent = rupiah(tot); $("scanLiveCount").textContent = `${cnt} barang`;
+    $("btnBayar").disabled = cart.length === 0; $("btnBayarFromScan").disabled = cart.length === 0;
     $("btnClearCart").style.display = cart.length ? "inline-flex" : "none";
-    buildCartRows($("cartList"), false);
-    buildCartRows($("scanLiveCart"), true);
+    buildCartRows($("cartList"), false); buildCartRows($("scanLiveCart"), true);
   }
 
   $("btnClearCart").onclick = () => { cart = []; renderCart(); };
   $("manualSearch").addEventListener("input", renderQuickPick);
   $("manualSearchForm").onsubmit = (e) => {
-    e.preventDefault();
-    const q = $("manualSearch").value.trim(); if (!q) return;
-    unlockAudio();
+    e.preventDefault(); const q = $("manualSearch").value.trim(); if (!q) return; unlockAudio();
     const found = productsList.find((p) => p.barcode === q) || productsList.find((p) => p.name.toLowerCase().includes(q.toLowerCase()));
     if (!found) { playBeep("err"); return showToast(`"${q}" tidak ditemukan.`); }
     const r = addProductToCart(found); playBeep(r.ok ? "ok" : "err"); showToast(r.msg);
     $("manualSearch").value = ""; renderQuickPick();
   };
 
-  // ---- PRODUK & IMPORT NOTA TEKS ----
   document.querySelectorAll("#produkFilters .seg-btn").forEach((b) => {
-    b.onclick = () => {
-      document.querySelectorAll("#produkFilters .seg-btn").forEach((x) => x.classList.remove("active"));
-      b.classList.add("active"); prodFilter = b.dataset.filter; renderProdukList();
-    };
+    b.onclick = () => { document.querySelectorAll("#produkFilters .seg-btn").forEach((x) => x.classList.remove("active")); b.classList.add("active"); prodFilter = b.dataset.filter; renderProdukList(); };
   });
   $("searchProduk").addEventListener("input", renderProdukList);
 
   function renderProdukList() {
     const el = $("produkList"), q = $("searchProduk").value.trim().toLowerCase();
     const list = productsList.filter((p) => {
-      const m = (p.name || "").toLowerCase().includes(q) || (p.barcode || "").toLowerCase().includes(q);
-      const st = Number(p.stock || 0);
+      const m = (p.name || "").toLowerCase().includes(q) || (p.barcode || "").toLowerCase().includes(q), st = Number(p.stock || 0);
       if (prodFilter === "low") return m && st > 0 && st <= 5;
       if (prodFilter === "out") return m && st <= 0;
       return m;
@@ -897,12 +796,9 @@
       const lw = document.createElement("div"); lw.className = "row"; lw.style.cssText = "min-width:0;flex:1;";
       const info = document.createElement("div"); info.style.minWidth = "0";
       const nm = document.createElement("div"); nm.style.cssText = "font-weight:700;font-size:14px;"; nm.textContent = p.name;
-      const st = Number(p.stock || 0);
-      const mt = document.createElement("div"); mt.style.cssText = "font-size:12px;color:var(--mut);margin-top:2px;";
-      const stTxt = st <= 0 ? "Stok habis" : st <= 5 ? `Stok menipis: ${st}` : `Stok: ${st}`;
-      mt.textContent = `${p.barcode || "Tanpa barcode"} · ${stTxt}`;
-      if (st <= 0) mt.style.color = "var(--err)";
-      else if (st <= 5) mt.style.color = "var(--warn)";
+      const st = Number(p.stock || 0), mt = document.createElement("div"); mt.style.cssText = "font-size:12px;color:var(--mut);margin-top:2px;";
+      mt.textContent = `${p.barcode || "Tanpa barcode"} · ${st <= 0 ? "Stok habis" : st <= 5 ? `Stok menipis: ${st}` : `Stok: ${st}`}`;
+      if (st <= 0) mt.style.color = "var(--err)"; else if (st <= 5) mt.style.color = "var(--warn)";
       info.append(nm, mt); lw.append(createThumb(p.image), info);
       const pr = document.createElement("b"); pr.style.cssText = "color:var(--p);font-family:ui-monospace,monospace;flex-shrink:0;"; pr.textContent = rupiah(p.price);
       card.append(lw, pr); el.appendChild(card);
@@ -911,15 +807,9 @@
 
   function updatePhotoPreview(url) {
     currentProdImage = url || "";
-    if (isValidImg(currentProdImage)) {
-      $("prodImgPreview").src = currentProdImage; $("prodImgPreview").style.display = "block";
-      $("prodImgPlaceholder").style.display = "none"; $("btnRemovePhoto").style.display = "inline-flex";
-    } else {
-      $("prodImgPreview").style.display = "none"; $("prodImgPlaceholder").style.display = "flex";
-      $("btnRemovePhoto").style.display = "none";
-    }
+    if (isValidImg(currentProdImage)) { $("prodImgPreview").src = currentProdImage; $("prodImgPreview").style.display = "block"; $("prodImgPlaceholder").style.display = "none"; $("btnRemovePhoto").style.display = "inline-flex"; }
+    else { $("prodImgPreview").style.display = "none"; $("prodImgPlaceholder").style.display = "flex"; $("btnRemovePhoto").style.display = "none"; }
   }
-
   function openProdukModal(prod = null, prefillCode = "") {
     $("confirmDeleteProd").style.display = "none";
     $("produkModalTitle").textContent = prod ? "Edit Produk" : "Tambah Produk";
@@ -932,35 +822,24 @@
     $("btnAskDeleteProduk").style.display = prod ? "inline-flex" : "none";
     $("produkModal").classList.add("show");
   }
-
   $("btnTambahProduk").onclick = () => openProdukModal(null);
   $("btnCloseProdukModal").onclick = () => $("produkModal").classList.remove("show");
   $("btnPickPhoto").onclick = () => $("prodImageFile").click();
   $("btnRemovePhoto").onclick = () => updatePhotoPreview("");
-  $("prodImageFile").onchange = async (e) => {
-    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-    try { updatePhotoPreview(await compressImage(f)); showToast("Foto siap disimpan."); }
-    catch (err) { showToast(err.message); }
-  };
+  $("prodImageFile").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { updatePhotoPreview(await compressImage(f)); showToast("Foto siap disimpan."); } catch (err) { showToast(err.message); } };
   $("btnLookupBarcode").onclick = async () => {
-    const code = $("prodBarcode").value.trim(); if (!code) return showToast("Isi barcode dulu.");
-    showToast("Mencari info barcode...");
+    const code = $("prodBarcode").value.trim(); if (!code) return showToast("Isi barcode dulu."); showToast("Mencari info barcode...");
     try {
-      const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}?fields=product_name,image_front_small_url,image_url`);
-      const d = await r.json();
+      const d = await (await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}?fields=product_name,image_front_small_url,image_url`)).json();
       if (d.status !== 1 || !d.product) return showToast("Barcode belum ada di database publik.");
       if (d.product.product_name && !$("prodName").value.trim()) $("prodName").value = d.product.product_name;
-      const iu = d.product.image_front_small_url || d.product.image_url;
-      if (iu) updatePhotoPreview(iu);
+      const iu = d.product.image_front_small_url || d.product.image_url; if (iu) updatePhotoPreview(iu);
       showToast("Info produk ditemukan!");
     } catch { showToast("Gagal mengambil info barcode."); }
   };
   $("btnSaveProduk").onclick = async () => {
-    const id = $("prodId").value;
-    const barcode = $("prodBarcode").value.trim() || ("NB-" + Date.now().toString(36).toUpperCase());
-    const name = $("prodName").value.trim();
-    const price = Number($("prodPrice").value);
-    const stock = Math.max(0, Math.round(Number($("prodStock").value) || 0));
+    const id = $("prodId").value, barcode = $("prodBarcode").value.trim() || ("NB-" + Date.now().toString(36).toUpperCase());
+    const name = $("prodName").value.trim(), price = Number($("prodPrice").value), stock = Math.max(0, Math.round(Number($("prodStock").value) || 0));
     if (!name || price <= 0) return showToast("Lengkapi nama produk dan harga!");
     const payload = { barcode, name, price, stock, image: currentProdImage || "" };
     if (db) {
@@ -985,7 +864,6 @@
     $("produkModal").classList.remove("show"); showToast("Produk dihapus.");
   };
 
-  // IMPORT NOTA TEKS (WA SUPPLIER)
   $("btnOpenNota").onclick = () => { notaRows = []; $("notaRowsWrap").innerHTML = ""; $("btnSaveNota").style.display = "none"; $("notaModal").classList.add("show"); };
   $("btnCloseNota").onclick = () => $("notaModal").classList.remove("show");
   document.querySelectorAll("#notaModal [data-margin]").forEach((b) => {
@@ -996,30 +874,21 @@
       renderNotaRows();
     };
   });
-
   function cleanNum(s) { return Math.max(0, Math.round(Number(String(s).replace(/[^\d]/g, "")) || 0)); }
   function parseNotaLines(text) {
-    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length >= 3);
-    const out = [];
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length >= 3), out = [];
     for (const line of lines) {
       if (/^(total|subtotal|diskon|ppn|tunai|kembali|tanggal)/i.test(line)) continue;
-      let qty = 1, cost = 0, name = line;
-      let m = line.match(/^(.*?)\s+(\d+)\s*(?:pcs|bks|bh|btl|pack|pak|dus|krt|kg|l|ltr)?\s*[x@×]\s*(?:rp\.?\s*)?([\d.,]+)/i);
+      let qty = 1, cost = 0, name = line, m = line.match(/^(.*?)\s+(\d+)\s*(?:pcs|bks|bh|btl|pack|pak|dus|krt|kg|l|ltr)?\s*[x@×]\s*(?:rp\.?\s*)?([\d.,]+)/i);
       if (m) { name = m[1].trim(); qty = Math.max(1, Number(m[2])); cost = cleanNum(m[3]); }
-      else if ((m = line.match(/^(.*?)\s+(\d+)\s*(?:pcs|bks|bh|btl|pack|pak|dus|krt|kg|l|ltr)?\s*=\s*(?:rp\.?\s*)?([\d.,]+)/i))) {
-        name = m[1].trim(); qty = Math.max(1, Number(m[2])); cost = Math.round(cleanNum(m[3]) / qty);
-      } else if ((m = line.match(/^(.*?)\s+(?:rp\.?\s*)?([\d.,]{3,})$/i))) {
-        name = m[1].trim(); cost = cleanNum(m[2]);
-      }
-      name = name.replace(/[-•*]+/g, " ").replace(/\s+/g, " ").trim();
-      if (!name) continue;
-      const norm = name.toLowerCase();
-      const matched = productsList.find((p) => p.name.toLowerCase() === norm || (p.name.length >= 5 && (p.name.toLowerCase().includes(norm) || norm.includes(p.name.toLowerCase()))));
+      else if ((m = line.match(/^(.*?)\s+(\d+)\s*(?:pcs|bks|bh|btl|pack|pak|dus|krt|kg|l|ltr)?\s*=\s*(?:rp\.?\s*)?([\d.,]+)/i))) { name = m[1].trim(); qty = Math.max(1, Number(m[2])); cost = Math.round(cleanNum(m[3]) / qty); }
+      else if ((m = line.match(/^(.*?)\s+(?:rp\.?\s*)?([\d.,]{3,})$/i))) { name = m[1].trim(); cost = cleanNum(m[2]); }
+      name = name.replace(/[-•*]+/g, " ").replace(/\s+/g, " ").trim(); if (!name) continue;
+      const norm = name.toLowerCase(), matched = productsList.find((p) => p.name.toLowerCase() === norm || (p.name.length >= 5 && (p.name.toLowerCase().includes(norm) || norm.includes(p.name.toLowerCase()))));
       out.push({ name: matched ? matched.name : name, qty, cost, sell: matched ? matched.price : roundUp500(cost * (1 + notaMargin / 100)), matchedId: matched?.id || null });
     }
     return out;
   }
-
   function renderNotaRows() {
     const w = $("notaRowsWrap"); w.innerHTML = "";
     $("btnSaveNota").style.display = notaRows.length ? "inline-flex" : "none";
@@ -1028,17 +897,12 @@
       const d = document.createElement("div"); d.className = "nota-row";
       d.innerHTML = `<div class="between" style="margin-bottom:6px;"><input class="input" style="min-height:36px;font-weight:600;" data-k="name" value="${r.name.replace(/"/g, "&quot;")}" /><button class="btn btn-danger btn-sm" data-del="${idx}">X</button></div>
       <div style="font-size:11px;color:var(--mut);margin-bottom:6px;">${r.matchedId ? "Cocok produk lama · Akan menambah stok" : "Produk baru"}</div>
-      <div class="grid-3">
-        <div><label style="font-size:10px;color:var(--mut);">Qty</label><input class="input" style="min-height:36px;" type="number" data-k="qty" value="${r.qty}" /></div>
-        <div><label style="font-size:10px;color:var(--mut);">Modal</label><input class="input" style="min-height:36px;" type="number" data-k="cost" value="${r.cost}" /></div>
-        <div><label style="font-size:10px;color:var(--mut);">Harga Jual</label><input class="input" style="min-height:36px;border-color:var(--p);font-weight:700;" type="number" data-k="sell" value="${r.sell}" /></div>
-      </div>`;
+      <div class="grid-3"><div><label style="font-size:10px;color:var(--mut);">Qty</label><input class="input" style="min-height:36px;" type="number" data-k="qty" value="${r.qty}" /></div><div><label style="font-size:10px;color:var(--mut);">Modal</label><input class="input" style="min-height:36px;" type="number" data-k="cost" value="${r.cost}" /></div><div><label style="font-size:10px;color:var(--mut);">Harga Jual</label><input class="input" style="min-height:36px;border-color:var(--p);font-weight:700;" type="number" data-k="sell" value="${r.sell}" /></div></div>`;
       d.querySelector("[data-del]").onclick = () => { notaRows.splice(idx, 1); renderNotaRows(); };
       d.querySelectorAll("[data-k]").forEach((inp) => {
         inp.oninput = () => {
           const k = inp.dataset.k;
-          if (k === "name") r.name = inp.value;
-          else if (k === "qty") r.qty = Math.max(1, Number(inp.value) || 1);
+          if (k === "name") r.name = inp.value; else if (k === "qty") r.qty = Math.max(1, Number(inp.value) || 1);
           else if (k === "cost") { r.cost = Math.max(0, Number(inp.value) || 0); if (!r.matchedId) r.sell = roundUp500(r.cost * (1 + notaMargin / 100)); }
           else if (k === "sell") r.sell = Math.max(0, Number(inp.value) || 0);
         };
@@ -1046,17 +910,9 @@
       w.appendChild(d);
     });
   }
-
-  $("btnParseNota").onclick = () => {
-    const t = $("notaTextInput").value.trim(); if (!t) return showToast("Tempel teks nota dulu.");
-    notaRows = parseNotaLines(t);
-    if (!notaRows.length) return showToast("Tidak ada baris barang terbaca.");
-    renderNotaRows(); showToast(`${notaRows.length} baris berhasil dibaca!`);
-  };
-
+  $("btnParseNota").onclick = () => { const t = $("notaTextInput").value.trim(); if (!t) return showToast("Tempel teks nota dulu."); notaRows = parseNotaLines(t); if (!notaRows.length) return showToast("Tidak ada baris terbaca."); renderNotaRows(); showToast(`${notaRows.length} baris berhasil dibaca!`); };
   $("btnSaveNota").onclick = async () => {
-    const valid = notaRows.filter((r) => r.name.trim() && r.sell > 0);
-    if (!valid.length) return showToast("Pastikan nama dan harga jual terisi.");
+    const valid = notaRows.filter((r) => r.name.trim() && r.sell > 0); if (!valid.length) return showToast("Pastikan nama & harga terisi.");
     const tag = Date.now().toString(36).toUpperCase();
     if (db) {
       try {
@@ -1069,44 +925,22 @@
       } catch (e) { return showToast("Gagal: " + e.message); }
     } else {
       valid.forEach((r, i) => {
-        if (r.matchedId) {
-          const ex = productsList.find((p) => p.id === r.matchedId);
-          if (ex) { ex.stock = Number(ex.stock || 0) + r.qty; ex.price = r.sell; }
-        } else {
-          productsList.unshift({ id: `local-${Date.now()}-${i}`, barcode: `NB-${tag}-${i + 1}`, name: r.name.trim(), price: r.sell, stock: r.qty, image: "" });
-        }
+        if (r.matchedId) { const ex = productsList.find((p) => p.id === r.matchedId); if (ex) { ex.stock = Number(ex.stock || 0) + r.qty; ex.price = r.sell; } }
+        else productsList.unshift({ id: `local-${Date.now()}-${i}`, barcode: `NB-${tag}-${i + 1}`, name: r.name.trim(), price: r.sell, stock: r.qty, image: "" });
       });
       saveLocal(); renderAll(); showToast(`${valid.length} produk nota ditambahkan.`);
     }
     $("notaModal").classList.remove("show");
   };
 
-  // ---- BAYAR & STRUK ----
-  function getTrxDate(t) {
-    if (t.createdAt?.toDate) return t.createdAt.toDate();
-    if (t.createdAt) return new Date(t.createdAt);
-    return t.createdAtLocal ? new Date(t.createdAtLocal) : null;
-  }
-
+  function getTrxDate(t) { if (t.createdAt?.toDate) return t.createdAt.toDate(); if (t.createdAt) return new Date(t.createdAt); return t.createdAtLocal ? new Date(t.createdAtLocal) : null; }
   function openReceiptModal(trx) {
     const dt = getTrxDate(trx) || new Date();
-    currentReceiptText = [
-      storeName.toUpperCase(),
-      dt.toLocaleString("id-ID"),
-      "--------------------------------",
-      ...(trx.items || []).map((i) => `${i.name}\n  ${i.qty} x ${rupiah(i.price)} = ${rupiah(i.subtotal)}`),
-      "--------------------------------",
-      `TOTAL     : ${rupiah(trx.total)}`,
-      `TUNAI     : ${rupiah(trx.paid)}`,
-      `KEMBALIAN : ${rupiah(trx.change)}`,
-      "--------------------------------",
-      "Terima kasih telah berbelanja!"
-    ].join("\n");
+    currentReceiptText = [storeName.toUpperCase(), dt.toLocaleString("id-ID"), "--------------------------------", ...(trx.items || []).map((i) => `${i.name}\n  ${i.qty} x ${rupiah(i.price)} = ${rupiah(i.subtotal)}`), "--------------------------------", `TOTAL     : ${rupiah(trx.total)}`, `TUNAI     : ${rupiah(trx.paid)}`, `KEMBALIAN : ${rupiah(trx.change)}`, "--------------------------------", "Terima kasih telah berbelanja!"].join("\n");
     $("receiptPrintArea").textContent = currentReceiptText;
     $("btnReceiptWa").href = `https://wa.me/?text=${encodeURIComponent(currentReceiptText)}`;
     $("receiptModal").classList.add("show");
   }
-
   $("btnCloseReceipt").onclick = () => $("receiptModal").classList.remove("show");
   $("btnReceiptPrint").onclick = () => window.print();
   $("btnReceiptCopy").onclick = async () => { try { await navigator.clipboard.writeText(currentReceiptText); showToast("Struk disalin."); } catch { showToast("Gagal menyalin."); } };
@@ -1118,15 +952,12 @@
     $("btnProsesBayar").disabled = k < 0;
   }
   $("btnBayar").onclick = () => {
-    const tot = getTotalCart();
-    $("bayarTotalText").textContent = rupiah(tot);
-    $("inputUangBayar").value = tot;
+    const tot = getTotalCart(); $("bayarTotalText").textContent = rupiah(tot); $("inputUangBayar").value = tot;
     const qc = $("quickCashBox"); qc.innerHTML = "";
     [...new Set([tot, 10000, 20000, 50000, 100000])].forEach((n) => {
       const c = document.createElement("button"); c.type = "button"; c.className = "btn btn-subtle btn-sm";
       c.textContent = n === tot ? "Uang Pas" : rupiah(n);
-      c.onclick = () => { $("inputUangBayar").value = n; updateKembalian(); };
-      qc.appendChild(c);
+      c.onclick = () => { $("inputUangBayar").value = n; updateKembalian(); }; qc.appendChild(c);
     });
     updateKembalian(); $("bayarModal").classList.add("show");
   };
@@ -1155,70 +986,38 @@
   function renderRiwayat() {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     let omzet = 0, cnt = 0; const sold = {};
-    transactionsList.forEach((t) => {
-      const d = getTrxDate(t);
-      if (d && d >= today) { omzet += Number(t.total || 0); cnt++; (t.items || []).forEach((i) => { sold[i.name] = (sold[i.name] || 0) + Number(i.qty || 0); }); }
-    });
-    $("omzetHariIni").textContent = rupiah(omzet);
-    $("jumlahTrxHariIni").textContent = cnt;
+    transactionsList.forEach((t) => { const d = getTrxDate(t); if (d && d >= today) { omzet += Number(t.total || 0); cnt++; (t.items || []).forEach((i) => { sold[i.name] = (sold[i.name] || 0) + Number(i.qty || 0); }); } });
+    $("omzetHariIni").textContent = rupiah(omzet); $("jumlahTrxHariIni").textContent = cnt;
     const top = Object.entries(sold).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([n, q]) => `- ${n}: ${q}x`).join("\n") || "- Belum ada penjualan";
     $("btnShareLaporanWa").href = `https://wa.me/?text=${encodeURIComponent(`*LAPORAN HARIAN ${storeName.toUpperCase()}*\nTanggal: ${new Date().toLocaleDateString("id-ID")}\nTotal Transaksi: ${cnt}\nTotal Omzet: *${rupiah(omzet)}*\n\n*Barang Terjual:*\n${top}`)}`;
     const el = $("riwayatList");
     if (!transactionsList.length) { el.innerHTML = `<div class="card empty-state">Belum ada riwayat transaksi.</div>`; return; }
     el.innerHTML = "";
     transactionsList.forEach((t) => {
-      const d = getTrxDate(t);
-      const card = document.createElement("div"); card.className = "card"; card.style.cursor = "pointer"; card.style.marginBottom = "8px";
+      const d = getTrxDate(t), card = document.createElement("div"); card.className = "card"; card.style.cursor = "pointer"; card.style.marginBottom = "8px";
       card.onclick = () => openReceiptModal(t);
       card.innerHTML = `<div class="between"><b style="font-family:ui-monospace,monospace;">${rupiah(t.total)}</b><span style="font-size:12px;color:var(--mut);">${d ? d.toLocaleString("id-ID") : "Sinkronisasi..."} · Lihat struk</span></div><div style="font-size:12px;color:var(--mut);margin-top:4px;">${(t.items || []).map((i) => `${i.name} (${i.qty}x)`).join(", ")}</div>`;
       el.appendChild(card);
     });
   }
-
   $("btnExportCsv").onclick = () => {
     if (!transactionsList.length) return showToast("Belum ada transaksi.");
     const rows = ["Waktu,Total,Bayar,Kembalian,Barang"];
-    transactionsList.forEach((t) => {
-      const w = getTrxDate(t)?.toLocaleString("id-ID") || "";
-      const b = (t.items || []).map((i) => `${i.name} (${i.qty}x)`).join("; ").replace(/"/g, '""');
-      rows.push(`"${w}",${t.total},${t.paid},${t.change},"${b}"`);
-    });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8;" }));
-    a.download = `laporan-kasir-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
-    showToast("File CSV/Excel diunduh.");
+    transactionsList.forEach((t) => { rows.push(`"${getTrxDate(t)?.toLocaleString("id-ID") || ""}",${t.total},${t.paid},${t.change},"${(t.items || []).map((i) => `${i.name} (${i.qty}x)`).join("; ").replace(/"/g, '""')}"`); });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8;" }));
+    a.download = `laporan-kasir-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); showToast("File CSV/Excel diunduh.");
   };
 
-  // ---- PENGATURAN & CLOUD ----
-  const openSettings = () => {
-    $("rawFirebaseInput").value = activeConfig ? JSON.stringify(activeConfig, null, 2) : "";
-    $("shareBox").style.display = activeConfig ? "block" : "none";
-    $("localResetBox").style.display = activeConfig ? "none" : "flex";
-    $("cloudModal").classList.add("show");
-  };
-  $("btnOpenSettings").onclick = openSettings;
-  $("btnMetaCloud").onclick = openSettings;
+  const openSettings = () => { $("rawFirebaseInput").value = activeConfig ? JSON.stringify(activeConfig, null, 2) : ""; $("shareBox").style.display = activeConfig ? "block" : "none"; $("localResetBox").style.display = activeConfig ? "none" : "flex"; $("cloudModal").classList.add("show"); };
+  $("btnOpenSettings").onclick = openSettings; $("btnMetaCloud").onclick = openSettings;
   $("btnCloseCloudModal").onclick = () => $("cloudModal").classList.remove("show");
-  $("btnSaveStoreName").onclick = () => {
-    storeName = $("inputStoreName").value.trim() || "Kasir Sejahtera";
-    localStorage.setItem(STORE_KEY, storeName);
-    $("headerStoreName").textContent = storeName;
-    showToast("Nama toko disimpan: " + storeName);
-  };
-  $("btnSaveCloudConfig").onclick = () => {
-    const cfg = parseFirebaseConfig($("rawFirebaseInput").value.trim());
-    if (!cfg) return showToast("Format firebaseConfig tidak valid!");
-    localStorage.setItem(FB_CFG_KEY, JSON.stringify(cfg)); location.reload();
-  };
-  $("btnCopyShareLink").onclick = async () => {
-    if (!activeConfig) return;
-    const url = `${location.origin}${location.pathname}?cfg=${encodeURIComponent(btoa(JSON.stringify(activeConfig)))}`;
-    try { await navigator.clipboard.writeText(url); showToast("Link HP lain disalin!"); } catch { showToast("Gagal menyalin link."); }
-  };
+  $("btnSaveStoreName").onclick = () => { storeName = $("inputStoreName").value.trim() || "Kasir Sejahtera"; localStorage.setItem(STORE_KEY, storeName); $("headerStoreName").textContent = storeName; showToast("Nama toko disimpan: " + storeName); };
+  $("btnSaveCloudConfig").onclick = () => { const cfg = parseFirebaseConfig($("rawFirebaseInput").value.trim()); if (!cfg) return showToast("Format firebaseConfig tidak valid!"); localStorage.setItem(FB_CFG_KEY, JSON.stringify(cfg)); location.reload(); };
+  $("btnCopyShareLink").onclick = async () => { if (!activeConfig) return; const url = `${location.origin}${location.pathname}?cfg=${encodeURIComponent(btoa(JSON.stringify(activeConfig)))}`; try { await navigator.clipboard.writeText(url); showToast("Link HP lain disalin!"); } catch { showToast("Gagal menyalin link."); } };
   $("btnResetCloud").onclick = () => { localStorage.removeItem(FB_CFG_KEY); location.reload(); };
   $("btnResetDemo").onclick = () => { productsList = DEFAULT_PRODUCTS.map((x) => ({ ...x })); transactionsList = []; cart = []; saveLocal(); renderAll(); showToast("Contoh produk dimuat ulang."); };
 
-  // ---- SCANNER MODAL & FALLBACK FOTO ----
+  // ---- SCANNER (DIPERBAIKI UNTUK iPHONE & LAPTOP) ----
   function setBanner(tone, title, sub, img = "", unknown = "") {
     $("scanBanner").className = "scan-banner " + tone;
     $("scanStatus").textContent = title; $("scanSubStatus").textContent = sub;
@@ -1239,25 +1038,18 @@
       scanCooldown = false; return;
     }
     if (scanMode === "test") {
-      playBeep("ok");
-      setBanner("ok", `Terbaca (${src})`, "Kode: " + code);
-      showToast("Terbaca: " + code);
+      playBeep("ok"); setBanner("ok", `Terbaca (${src})`, "Kode: " + code); showToast("Terbaca: " + code);
       setTimeout(() => { scanCooldown = false; }, 1100); return;
     }
     const found = productsList.find((p) => p.barcode === code);
-    if (!found) {
-      playBeep("err");
-      setBanner("err", "Barcode belum terdaftar", `Kode ${code} belum ada di Produk`, "", code);
-    } else {
-      const r = addProductToCart(found); playBeep(r.ok ? "ok" : "err");
-      setBanner(r.ok ? "ok" : "err", r.ok ? r.title : r.msg, r.ok ? r.sub : `Kode: ${code}`, found.image);
-    }
+    if (!found) { playBeep("err"); setBanner("err", "Barcode belum terdaftar", `Kode ${code} belum ada di Produk`, "", code); }
+    else { const r = addProductToCart(found); playBeep(r.ok ? "ok" : "err"); setBanner(r.ok ? "ok" : "err", r.ok ? r.title : r.msg, r.ok ? r.sub : `Kode: ${code}`, found.image); }
     setTimeout(() => { scanCooldown = false; }, 1150);
   }
 
   function applyIosVideo() {
     const v = document.querySelector("#reader video");
-    if (v) { v.setAttribute("playsinline", "true"); v.setAttribute("webkit-playsinline", "true"); v.muted = true; v.autoplay = true; v.play().catch(() => {}); }
+    if (v) { v.setAttribute("playsinline", "true"); v.setAttribute("webkit-playsinline", "true"); v.muted = true; }
   }
 
   async function stopScanner() {
@@ -1277,29 +1069,35 @@
     $("camOverlaySub").textContent = "Ketuk Izinkan jika browser meminta akses";
     $("camDiagBox").style.display = "none";
 
-    const env = await getEnvInfo();
-    await new Promise((r) => setTimeout(r, 180));
-
     try {
-      if (!env.libLoaded) throw new Error("Library html5-qrcode gagal dimuat dari CDN.");
-      if (!env.https) throw new Error("Koneksi harus HTTPS untuk kamera live.");
-      if (!env.hasMedia) throw new Error("navigator.mediaDevices.getUserMedia tidak didukung.");
+      if (typeof window.Html5Qrcode !== "function") throw new Error("Library html5-qrcode gagal dimuat.");
+      if (!window.isSecureContext) throw new Error("Koneksi harus HTTPS untuk membuka kamera.");
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Browser tidak mendukung getUserMedia.");
 
-      html5QrCode = new window.Html5Qrcode("reader", { verbose: false });
-      const cfg = { fps: 10, qrbox: (w, h) => ({ width: Math.max(120, Math.min(300, Math.floor(w * 0.78))), height: Math.max(84, Math.min(160, Math.floor(h * 0.56))) }) };
+      const cfg = {
+        fps: 10,
+        qrbox: (w, h) => ({
+          width: Math.max(50, Math.min(280, Math.floor(w * 0.75))),
+          height: Math.max(50, Math.min(150, Math.floor(h * 0.52)))
+        })
+      };
+
+      const tryStart = async (constraint) => {
+        await stopScanner();
+        html5QrCode = new window.Html5Qrcode("reader", { verbose: false });
+        await html5QrCode.start(constraint, cfg, (t) => onCodeFound(t, "live"), () => {});
+      };
+
       if (explicitId) {
-        await html5QrCode.start(explicitId, cfg, (t) => onCodeFound(t, "live"), () => {});
+        await tryStart(explicitId);
       } else {
-        let ok = false, lastErr = null;
-        for (const c of [{ facingMode: { exact: "environment" } }, { facingMode: "environment" }, { facingMode: "user" }]) {
-          if (ok) break;
-          try { await html5QrCode.start(c, cfg, (t) => onCodeFound(t, "live"), () => {}); ok = true; } catch (e) { lastErr = e; }
-        }
-        if (!ok) {
+        try {
+          await tryStart({ facingMode: "environment" });
+        } catch (firstErr) {
           const cams = await window.Html5Qrcode.getCameras();
-          if (!cams?.length) throw lastErr || new Error("Kamera tidak ditemukan.");
+          if (!cams?.length) throw firstErr;
           const back = cams.find((c) => /back|rear|environment/i.test(c.label)) || cams[cams.length - 1];
-          await html5QrCode.start(back.id, cfg, (t) => onCodeFound(t, "live"), () => {});
+          await tryStart(back.id);
         }
       }
 
@@ -1315,6 +1113,7 @@
       setBanner("", "Arahkan kamera ke barcode barang", scanMode === "kasir" ? "Scan terus atau pakai Jepret Foto Barcode" : "Otomatis mengisi kode barcode");
     } catch (err) {
       await stopScanner();
+      const env = await getEnvInfo();
       const det = classifyError(err, env);
       $("camOverlayTitle").textContent = det.title;
       $("camOverlaySub").textContent = "Pakai tombol Jepret Foto Barcode di bawah.";
@@ -1323,8 +1122,8 @@
       $("camDiagHeader").textContent = `Diagnostik · ${env.device} (${env.browser})`;
       $("camDiagCode").textContent = `[${det.code}] ${det.raw}`;
       $("camDiagTips").innerHTML = det.tips.map((t) => `<li>${t}</li>`).join("");
-      $("camDiagMeta").textContent = `Protokol: ${env.protocol} · Izin: ${env.perm} · InApp: ${env.isInApp ? "Ya" : "Tidak"}`;
-      lastCamErrText = `Perangkat: ${env.device} (${env.browser})\nProtokol: ${env.protocol} (HTTPS:${env.https})\nIzin: ${env.perm}\nError: [${det.code}] ${det.raw}`;
+      $("camDiagMeta").textContent = `Protokol: ${env.protocol} · Izin: ${env.perm} · InApp: ${env.isInApp ? "Ya" : "Tidak"} · Iframe: ${env.inIframe ? "Ya" : "Tidak"}`;
+      lastCamErrText = `Perangkat: ${env.device} (${env.browser})\nProtokol: ${env.protocol} (HTTPS:${env.https})\nIzin: ${env.perm}\nIframe: ${env.inIframe}\nError: [${det.code}] ${det.raw}`;
       setBanner("err", det.title, "Gunakan tombol Jepret Foto Barcode di bawah.");
     }
   }
@@ -1359,8 +1158,7 @@
   $("btnBayarFromScan").onclick = async () => { await closeScanner(); $("btnBayar").click(); };
 
   async function handlePhotoScan(file, isQuick = false) {
-    if (!file) return;
-    unlockAudio();
+    if (!file) return; unlockAudio();
     if (!isQuick) setBanner("", "Membaca barcode dari foto...", "Mohon tunggu sebentar");
     else showToast("Membaca barcode dari foto...");
     try {
@@ -1372,8 +1170,7 @@
       } else await onCodeFound(code, "photo");
     } catch (err) {
       playBeep("err");
-      if (isQuick) showToast(err.message);
-      else setBanner("err", "Barcode belum terbaca dari foto", err.message);
+      if (isQuick) showToast(err.message); else setBanner("err", "Barcode belum terbaca dari foto", err.message);
     }
   }
 
@@ -1384,23 +1181,16 @@
   $("scanGalleryInput").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; handlePhotoScan(f, false); };
   $("quickPhotoInput").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; handlePhotoScan(f, true); };
 
-  // ---- TAB DIAGNOSTIK KAMERA ----
   async function runDiagCheck() {
-    const env = await getEnvInfo();
-    let count = "0";
-    try {
-      if (navigator.mediaDevices?.enumerateDevices) {
-        const devs = await navigator.mediaDevices.enumerateDevices();
-        count = String(devs.filter((d) => d.kind === "videoinput").length);
-      }
-    } catch { count = "?"; }
+    const env = await getEnvInfo(); let count = "0";
+    try { if (navigator.mediaDevices?.enumerateDevices) count = String((await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput").length); } catch { count = "?"; }
     $("diagSummaryGrid").innerHTML = `
       <div style="padding:10px;border:1px solid var(--bd);border-radius:8px;background:#f8fafc;"><div style="color:var(--mut);">Perangkat</div><b>${env.device} · ${env.browser}</b></div>
-      <div style="padding:10px;border:1px solid var(--bd);border-radius:8px;background:#f8fafc;"><div style="color:var(--mut);">HTTPS / Protocol</div><b>${env.https ? "Aman" : "Non-HTTPS"} (${env.protocol})</b></div>
+      <div style="padding:10px;border:1px solid var(--bd);border-radius:8px;background:#f8fafc;"><div style="color:var(--mut);">HTTPS / Iframe</div><b>${env.https ? "Aman" : "Non-HTTPS"} · ${env.inIframe ? "Dalam Iframe" : "Langsung"}</b></div>
       <div style="padding:10px;border:1px solid var(--bd);border-radius:8px;background:#f8fafc;"><div style="color:var(--mut);">Kamera Terdeteksi</div><b>${count} kamera</b></div>
       <div style="padding:10px;border:1px solid var(--bd);border-radius:8px;background:#f8fafc;"><div style="color:var(--mut);">Library Scanner</div><b>${env.libLoaded ? "Siap" : "Gagal muat"}</b></div>
     `;
-    lastCamErrText = `Perangkat: ${env.device} (${env.browser})\nHTTPS: ${env.https} (${env.protocol})\nIzin: ${env.perm}\nKamera: ${count}\nLibLoaded: ${env.libLoaded}\nInApp: ${env.isInApp}`;
+    lastCamErrText = `Perangkat: ${env.device} (${env.browser})\nHTTPS: ${env.https} (${env.protocol})\nIframe: ${env.inIframe}\nIzin: ${env.perm}\nKamera: ${count}\nLibLoaded: ${env.libLoaded}\nInApp: ${env.isInApp}`;
   }
   $("btnRunDiag").onclick = runDiagCheck;
   $("btnDiagLive").onclick = () => openScanner("test");
@@ -1408,13 +1198,8 @@
   $("diagPhotoInput").onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = ""; if (!f) return;
     $("diagPhotoResult").innerHTML = `<div class="scan-banner">Membaca foto...</div>`;
-    try {
-      const c = await decodeBarcodeFromFile(f); playBeep("ok");
-      $("diagPhotoResult").innerHTML = `<div class="scan-banner ok"><b>Berhasil terbaca: ${c}</b></div>`;
-    } catch (err) {
-      playBeep("err");
-      $("diagPhotoResult").innerHTML = `<div class="scan-banner err"><b>${err.message}</b></div>`;
-    }
+    try { const c = await decodeBarcodeFromFile(f); playBeep("ok"); $("diagPhotoResult").innerHTML = `<div class="scan-banner ok"><b>Berhasil terbaca: ${c}</b></div>`; }
+    catch (err) { playBeep("err"); $("diagPhotoResult").innerHTML = `<div class="scan-banner err"><b>${err.message}</b></div>`; }
   };
   $("btnDiagBeep").onclick = () => { unlockAudio(); playBeep("ok"); showToast("Suara beep aktif!"); };
   $("btnDiagCopy").onclick = async () => { try { await navigator.clipboard.writeText(lastCamErrText); showToast("Info perangkat disalin."); } catch { showToast("Gagal menyalin."); } };
