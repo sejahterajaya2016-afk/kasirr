@@ -479,6 +479,8 @@
   const rupiah = (n) => "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID");
   const isValidImg = (s) => typeof s === "string" && (s.startsWith("data:image/") || s.startsWith("https://"));
   const roundUp500 = (n) => (n > 0 ? Math.ceil(n / 500) * 500 : 0);
+  const getTotalCart = () => cart.reduce((s, i) => s + i.price * i.qty, 0);
+  const getTotalItems = () => cart.reduce((s, i) => s + i.qty, 0);
 
   function showToast(msg) {
     const t = $("toast"); t.textContent = msg; t.style.display = "block";
@@ -660,20 +662,6 @@
     return null;
   }
 
-  const params = new URLSearchParams(location.search);
-  if (params.get("cfg")) {
-    try {
-      const parsed = JSON.parse(atob(params.get("cfg")));
-      if (parsed.apiKey && parsed.projectId && parsed.appId) {
-        localStorage.setItem(FB_CFG_KEY, JSON.stringify(parsed));
-        history.replaceState({}, document.title, location.pathname);
-        showToast("Firebase Cloud otomatis terhubung!");
-      }
-    } catch {}
-  }
-  try { const s = localStorage.getItem(FB_CFG_KEY); if (s) activeConfig = JSON.parse(s); } catch {}
-  $("headerStoreName").textContent = storeName; $("inputStoreName").value = storeName;
-
   function updateModeBar() {
     $("modeInfo").textContent = activeConfig
       ? `Cloud aktif (${activeConfig.projectId}) · ${productsList.length} produk · ${transactionsList.length} transaksi`
@@ -681,30 +669,7 @@
     $("btnMetaCloud").style.display = activeConfig ? "none" : "inline";
   }
 
-  if (activeConfig) {
-    try {
-      db = getFirestore(initializeApp(activeConfig));
-      onSnapshot(query(collection(db, "products"), orderBy("name")), (snap) => {
-        productsList = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderAll();
-      }, (err) => showToast("Error Firestore: " + err.message));
-      onSnapshot(query(collection(db, "transactions"), orderBy("createdAt", "desc"), limit(60)), (snap) => {
-        transactionsList = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderRiwayat(); updateModeBar();
-      });
-    } catch (e) { showToast("Gagal konek Cloud: " + e.message); activeConfig = null; loadLocal(); }
-  } else loadLocal();
-
-  document.querySelectorAll(".nav-btn").forEach((btn) => {
-    btn.onclick = () => {
-      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
-      document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
-      btn.classList.add("active"); $("page-" + btn.dataset.tab).classList.add("active");
-      if (btn.dataset.tab === "kamera") runDiagCheck();
-    };
-  });
-
   function renderAll() { renderQuickPick(); renderCart(); renderProdukList(); renderRiwayat(); updateModeBar(); }
-  const getTotalCart = () => cart.reduce((s, i) => s + i.price * i.qty, 0);
-  const getTotalItems = () => cart.reduce((s, i) => s + i.qty, 0);
 
   function addProductToCart(p) {
     const st = Number(p.stock || 0);
@@ -765,21 +730,6 @@
     buildCartRows($("cartList"), false); buildCartRows($("scanLiveCart"), true);
   }
 
-  $("btnClearCart").onclick = () => { cart = []; renderCart(); };
-  $("manualSearch").addEventListener("input", renderQuickPick);
-  $("manualSearchForm").onsubmit = (e) => {
-    e.preventDefault(); const q = $("manualSearch").value.trim(); if (!q) return; unlockAudio();
-    const found = productsList.find((p) => p.barcode === q) || productsList.find((p) => p.name.toLowerCase().includes(q.toLowerCase()));
-    if (!found) { playBeep("err"); return showToast(`"${q}" tidak ditemukan.`); }
-    const r = addProductToCart(found); playBeep(r.ok ? "ok" : "err"); showToast(r.msg);
-    $("manualSearch").value = ""; renderQuickPick();
-  };
-
-  document.querySelectorAll("#produkFilters .seg-btn").forEach((b) => {
-    b.onclick = () => { document.querySelectorAll("#produkFilters .seg-btn").forEach((x) => x.classList.remove("active")); b.classList.add("active"); prodFilter = b.dataset.filter; renderProdukList(); };
-  });
-  $("searchProduk").addEventListener("input", renderProdukList);
-
   function renderProdukList() {
     const el = $("produkList"), q = $("searchProduk").value.trim().toLowerCase();
     const list = productsList.filter((p) => {
@@ -822,58 +772,7 @@
     $("btnAskDeleteProduk").style.display = prod ? "inline-flex" : "none";
     $("produkModal").classList.add("show");
   }
-  $("btnTambahProduk").onclick = () => openProdukModal(null);
-  $("btnCloseProdukModal").onclick = () => $("produkModal").classList.remove("show");
-  $("btnPickPhoto").onclick = () => $("prodImageFile").click();
-  $("btnRemovePhoto").onclick = () => updatePhotoPreview("");
-  $("prodImageFile").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { updatePhotoPreview(await compressImage(f)); showToast("Foto siap disimpan."); } catch (err) { showToast(err.message); } };
-  $("btnLookupBarcode").onclick = async () => {
-    const code = $("prodBarcode").value.trim(); if (!code) return showToast("Isi barcode dulu."); showToast("Mencari info barcode...");
-    try {
-      const d = await (await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}?fields=product_name,image_front_small_url,image_url`)).json();
-      if (d.status !== 1 || !d.product) return showToast("Barcode belum ada di database publik.");
-      if (d.product.product_name && !$("prodName").value.trim()) $("prodName").value = d.product.product_name;
-      const iu = d.product.image_front_small_url || d.product.image_url; if (iu) updatePhotoPreview(iu);
-      showToast("Info produk ditemukan!");
-    } catch { showToast("Gagal mengambil info barcode."); }
-  };
-  $("btnSaveProduk").onclick = async () => {
-    const id = $("prodId").value, barcode = $("prodBarcode").value.trim() || ("NB-" + Date.now().toString(36).toUpperCase());
-    const name = $("prodName").value.trim(), price = Number($("prodPrice").value), stock = Math.max(0, Math.round(Number($("prodStock").value) || 0));
-    if (!name || price <= 0) return showToast("Lengkapi nama produk dan harga!");
-    const payload = { barcode, name, price, stock, image: currentProdImage || "" };
-    if (db) {
-      try {
-        if (id) await updateDoc(doc(db, "products", id), { ...payload, updatedAt: serverTimestamp() });
-        else await addDoc(collection(db, "products"), { ...payload, updatedAt: serverTimestamp() });
-        showToast("Produk disimpan ke Cloud.");
-      } catch (e) { return showToast("Gagal: " + e.message); }
-    } else {
-      if (id) productsList = productsList.map((p) => (p.id === id ? { ...payload, id } : p));
-      else productsList.unshift({ ...payload, id: "local-" + Date.now() });
-      saveLocal(); renderAll(); showToast("Produk disimpan.");
-    }
-    $("produkModal").classList.remove("show");
-  };
-  $("btnAskDeleteProduk").onclick = () => { $("confirmDeleteProd").style.display = "flex"; };
-  $("btnCancelDelProd").onclick = () => { $("confirmDeleteProd").style.display = "none"; };
-  $("btnDoDelProd").onclick = async () => {
-    const id = $("prodId").value; if (!id) return;
-    if (db) { try { await deleteDoc(doc(db, "products", id)); } catch (e) { return showToast(e.message); } }
-    else { productsList = productsList.filter((p) => p.id !== id); cart = cart.filter((c) => c.id !== id); saveLocal(); renderAll(); }
-    $("produkModal").classList.remove("show"); showToast("Produk dihapus.");
-  };
 
-  $("btnOpenNota").onclick = () => { notaRows = []; $("notaRowsWrap").innerHTML = ""; $("btnSaveNota").style.display = "none"; $("notaModal").classList.add("show"); };
-  $("btnCloseNota").onclick = () => $("notaModal").classList.remove("show");
-  document.querySelectorAll("#notaModal [data-margin]").forEach((b) => {
-    b.onclick = () => {
-      document.querySelectorAll("#notaModal [data-margin]").forEach((x) => x.classList.remove("active"));
-      b.classList.add("active"); notaMargin = Number(b.dataset.margin);
-      notaRows.forEach((r) => { if (!r.matchedId && r.cost > 0) r.sell = roundUp500(r.cost * (1 + notaMargin / 100)); });
-      renderNotaRows();
-    };
-  });
   function cleanNum(s) { return Math.max(0, Math.round(Number(String(s).replace(/[^\d]/g, "")) || 0)); }
   function parseNotaLines(text) {
     const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length >= 3), out = [];
@@ -910,28 +809,6 @@
       w.appendChild(d);
     });
   }
-  $("btnParseNota").onclick = () => { const t = $("notaTextInput").value.trim(); if (!t) return showToast("Tempel teks nota dulu."); notaRows = parseNotaLines(t); if (!notaRows.length) return showToast("Tidak ada baris terbaca."); renderNotaRows(); showToast(`${notaRows.length} baris berhasil dibaca!`); };
-  $("btnSaveNota").onclick = async () => {
-    const valid = notaRows.filter((r) => r.name.trim() && r.sell > 0); if (!valid.length) return showToast("Pastikan nama & harga terisi.");
-    const tag = Date.now().toString(36).toUpperCase();
-    if (db) {
-      try {
-        const batch = writeBatch(db);
-        valid.forEach((r, i) => {
-          if (r.matchedId) batch.update(doc(db, "products", r.matchedId), { stock: increment(r.qty), price: r.sell, updatedAt: serverTimestamp() });
-          else batch.set(doc(collection(db, "products")), { barcode: `NB-${tag}-${i + 1}`, name: r.name.trim(), price: r.sell, stock: r.qty, image: "", updatedAt: serverTimestamp() });
-        });
-        await batch.commit(); showToast(`${valid.length} produk nota disimpan ke Cloud.`);
-      } catch (e) { return showToast("Gagal: " + e.message); }
-    } else {
-      valid.forEach((r, i) => {
-        if (r.matchedId) { const ex = productsList.find((p) => p.id === r.matchedId); if (ex) { ex.stock = Number(ex.stock || 0) + r.qty; ex.price = r.sell; } }
-        else productsList.unshift({ id: `local-${Date.now()}-${i}`, barcode: `NB-${tag}-${i + 1}`, name: r.name.trim(), price: r.sell, stock: r.qty, image: "" });
-      });
-      saveLocal(); renderAll(); showToast(`${valid.length} produk nota ditambahkan.`);
-    }
-    $("notaModal").classList.remove("show");
-  };
 
   function getTrxDate(t) { if (t.createdAt?.toDate) return t.createdAt.toDate(); if (t.createdAt) return new Date(t.createdAt); return t.createdAtLocal ? new Date(t.createdAtLocal) : null; }
   function openReceiptModal(trx) {
@@ -941,47 +818,12 @@
     $("btnReceiptWa").href = `https://wa.me/?text=${encodeURIComponent(currentReceiptText)}`;
     $("receiptModal").classList.add("show");
   }
-  $("btnCloseReceipt").onclick = () => $("receiptModal").classList.remove("show");
-  $("btnReceiptPrint").onclick = () => window.print();
-  $("btnReceiptCopy").onclick = async () => { try { await navigator.clipboard.writeText(currentReceiptText); showToast("Struk disalin."); } catch { showToast("Gagal menyalin."); } };
-
   function updateKembalian() {
     const k = (Number($("inputUangBayar").value) || 0) - getTotalCart();
     $("kembalianText").textContent = k >= 0 ? rupiah(k) : "Kurang " + rupiah(Math.abs(k));
     $("kembalianText").style.color = k >= 0 ? "var(--p)" : "var(--err)";
     $("btnProsesBayar").disabled = k < 0;
   }
-  $("btnBayar").onclick = () => {
-    const tot = getTotalCart(); $("bayarTotalText").textContent = rupiah(tot); $("inputUangBayar").value = tot;
-    const qc = $("quickCashBox"); qc.innerHTML = "";
-    [...new Set([tot, 10000, 20000, 50000, 100000])].forEach((n) => {
-      const c = document.createElement("button"); c.type = "button"; c.className = "btn btn-subtle btn-sm";
-      c.textContent = n === tot ? "Uang Pas" : rupiah(n);
-      c.onclick = () => { $("inputUangBayar").value = n; updateKembalian(); }; qc.appendChild(c);
-    });
-    updateKembalian(); $("bayarModal").classList.add("show");
-  };
-  $("inputUangBayar").oninput = updateKembalian;
-  $("btnCloseBayarModal").onclick = () => $("bayarModal").classList.remove("show");
-  $("btnProsesBayar").onclick = async () => {
-    const total = getTotalCart(), paid = Number($("inputUangBayar").value) || 0, change = paid - total;
-    if (change < 0 || !cart.length) return;
-    const items = cart.map((c) => ({ productId: c.id, barcode: c.barcode, name: c.name, price: c.price, qty: c.qty, subtotal: c.price * c.qty }));
-    if (db) {
-      try {
-        const batch = writeBatch(db);
-        batch.set(doc(collection(db, "transactions")), { total, paid, change, createdAt: serverTimestamp(), items });
-        cart.forEach((c) => batch.update(doc(db, "products", c.id), { stock: increment(-c.qty) }));
-        await batch.commit();
-      } catch (e) { return showToast("Gagal: " + e.message); }
-    } else {
-      transactionsList.unshift({ id: "trx-" + Date.now(), total, paid, change, items, createdAt: new Date().toISOString() });
-      cart.forEach((c) => { const p = productsList.find((x) => x.id === c.id); if (p) p.stock = Math.max(0, Number(p.stock) - c.qty); });
-      saveLocal();
-    }
-    cart = []; renderAll(); $("bayarModal").classList.remove("show");
-    openReceiptModal({ total, paid, change, items, createdAtLocal: new Date().toISOString() });
-  };
 
   function renderRiwayat() {
     const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -1000,24 +842,7 @@
       el.appendChild(card);
     });
   }
-  $("btnExportCsv").onclick = () => {
-    if (!transactionsList.length) return showToast("Belum ada transaksi.");
-    const rows = ["Waktu,Total,Bayar,Kembalian,Barang"];
-    transactionsList.forEach((t) => { rows.push(`"${getTrxDate(t)?.toLocaleString("id-ID") || ""}",${t.total},${t.paid},${t.change},"${(t.items || []).map((i) => `${i.name} (${i.qty}x)`).join("; ").replace(/"/g, '""')}"`); });
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8;" }));
-    a.download = `laporan-kasir-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); showToast("File CSV/Excel diunduh.");
-  };
 
-  const openSettings = () => { $("rawFirebaseInput").value = activeConfig ? JSON.stringify(activeConfig, null, 2) : ""; $("shareBox").style.display = activeConfig ? "block" : "none"; $("localResetBox").style.display = activeConfig ? "none" : "flex"; $("cloudModal").classList.add("show"); };
-  $("btnOpenSettings").onclick = openSettings; $("btnMetaCloud").onclick = openSettings;
-  $("btnCloseCloudModal").onclick = () => $("cloudModal").classList.remove("show");
-  $("btnSaveStoreName").onclick = () => { storeName = $("inputStoreName").value.trim() || "Kasir Sejahtera"; localStorage.setItem(STORE_KEY, storeName); $("headerStoreName").textContent = storeName; showToast("Nama toko disimpan: " + storeName); };
-  $("btnSaveCloudConfig").onclick = () => { const cfg = parseFirebaseConfig($("rawFirebaseInput").value.trim()); if (!cfg) return showToast("Format firebaseConfig tidak valid!"); localStorage.setItem(FB_CFG_KEY, JSON.stringify(cfg)); location.reload(); };
-  $("btnCopyShareLink").onclick = async () => { if (!activeConfig) return; const url = `${location.origin}${location.pathname}?cfg=${encodeURIComponent(btoa(JSON.stringify(activeConfig)))}`; try { await navigator.clipboard.writeText(url); showToast("Link HP lain disalin!"); } catch { showToast("Gagal menyalin link."); } };
-  $("btnResetCloud").onclick = () => { localStorage.removeItem(FB_CFG_KEY); location.reload(); };
-  $("btnResetDemo").onclick = () => { productsList = DEFAULT_PRODUCTS.map((x) => ({ ...x })); transactionsList = []; cart = []; saveLocal(); renderAll(); showToast("Contoh produk dimuat ulang."); };
-
-  // ---- SCANNER (DIPERBAIKI UNTUK iPHONE & LAPTOP) ----
   function setBanner(tone, title, sub, img = "", unknown = "") {
     $("scanBanner").className = "scan-banner " + tone;
     $("scanStatus").textContent = title; $("scanSubStatus").textContent = sub;
@@ -1143,20 +968,6 @@
 
   async function closeScanner() { await stopScanner(); $("scannerModal").classList.remove("show"); }
 
-  $("btnScanKasir").onclick = () => openScanner("kasir");
-  $("btnScanFooter").onclick = () => openScanner("kasir");
-  $("btnScanForProduk").onclick = () => { $("produkModal").classList.remove("show"); openScanner("produk"); };
-  $("btnCloseScanner").onclick = closeScanner;
-  $("btnRetryCam").onclick = () => startLiveCamera();
-  $("btnToggleSound").onclick = () => { soundEnabled = !soundEnabled; localStorage.setItem(SOUND_KEY, soundEnabled ? "1" : "0"); $("btnToggleSound").textContent = "Beep: " + (soundEnabled ? "ON" : "OFF"); if (soundEnabled) playBeep("ok"); };
-  $("btnSwitchCam").onclick = () => { if (camerasList.length < 2) return; activeCamIdx = (activeCamIdx + 1) % camerasList.length; startLiveCamera(camerasList[activeCamIdx].id); };
-  $("btnTorch").onclick = async () => { if (!html5QrCode || !torchSupported) return; torchOn = !torchOn; try { await html5QrCode.applyVideoConstraints({ advanced: [{ torch: torchOn }] }); $("btnTorch").textContent = torchOn ? "Senter ON" : "Senter"; } catch {} };
-  $("btnToggleManual").onclick = () => { const f = $("scanManualForm"); f.style.display = f.style.display === "none" ? "flex" : "none"; };
-  $("scanManualForm").onsubmit = (e) => { e.preventDefault(); const c = $("scanManualInput").value.trim(); if (!c) return; $("scanManualInput").value = ""; onCodeFound(c, "manual"); };
-  $("btnAddUnknown").onclick = async () => { const c = lastUnknownCode; await closeScanner(); openProdukModal(null, c); };
-  $("btnCopyCamErr").onclick = async () => { try { await navigator.clipboard.writeText(lastCamErrText); showToast("Info error disalin."); } catch { showToast("Gagal menyalin."); } };
-  $("btnBayarFromScan").onclick = async () => { await closeScanner(); $("btnBayar").click(); };
-
   async function handlePhotoScan(file, isQuick = false) {
     if (!file) return; unlockAudio();
     if (!isQuick) setBanner("", "Membaca barcode dari foto...", "Mohon tunggu sebentar");
@@ -1174,13 +985,6 @@
     }
   }
 
-  $("btnScanPhoto").onclick = () => $("scanPhotoInput").click();
-  $("btnScanGallery").onclick = () => $("scanGalleryInput").click();
-  $("btnQuickPhotoKasir").onclick = () => $("quickPhotoInput").click();
-  $("scanPhotoInput").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; handlePhotoScan(f, false); };
-  $("scanGalleryInput").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; handlePhotoScan(f, false); };
-  $("quickPhotoInput").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; handlePhotoScan(f, true); };
-
   async function runDiagCheck() {
     const env = await getEnvInfo(); let count = "0";
     try { if (navigator.mediaDevices?.enumerateDevices) count = String((await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput").length); } catch { count = "?"; }
@@ -1192,6 +996,179 @@
     `;
     lastCamErrText = `Perangkat: ${env.device} (${env.browser})\nHTTPS: ${env.https} (${env.protocol})\nIframe: ${env.inIframe}\nIzin: ${env.perm}\nKamera: ${count}\nLibLoaded: ${env.libLoaded}\nInApp: ${env.isInApp}`;
   }
+
+  // ---- PASANG SEMUA TOMBOL ----
+  document.querySelectorAll(".nav-btn").forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active"); $("page-" + btn.dataset.tab).classList.add("active");
+      if (btn.dataset.tab === "kamera") runDiagCheck();
+    };
+  });
+
+  $("btnClearCart").onclick = () => { cart = []; renderCart(); };
+  $("manualSearch").addEventListener("input", renderQuickPick);
+  $("manualSearchForm").onsubmit = (e) => {
+    e.preventDefault(); const q = $("manualSearch").value.trim(); if (!q) return; unlockAudio();
+    const found = productsList.find((p) => p.barcode === q) || productsList.find((p) => p.name.toLowerCase().includes(q.toLowerCase()));
+    if (!found) { playBeep("err"); return showToast(`"${q}" tidak ditemukan.`); }
+    const r = addProductToCart(found); playBeep(r.ok ? "ok" : "err"); showToast(r.msg);
+    $("manualSearch").value = ""; renderQuickPick();
+  };
+
+  document.querySelectorAll("#produkFilters .seg-btn").forEach((b) => {
+    b.onclick = () => { document.querySelectorAll("#produkFilters .seg-btn").forEach((x) => x.classList.remove("active")); b.classList.add("active"); prodFilter = b.dataset.filter; renderProdukList(); };
+  });
+  $("searchProduk").addEventListener("input", renderProdukList);
+  $("btnTambahProduk").onclick = () => openProdukModal(null);
+  $("btnCloseProdukModal").onclick = () => $("produkModal").classList.remove("show");
+  $("btnPickPhoto").onclick = () => $("prodImageFile").click();
+  $("btnRemovePhoto").onclick = () => updatePhotoPreview("");
+  $("prodImageFile").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { updatePhotoPreview(await compressImage(f)); showToast("Foto siap disimpan."); } catch (err) { showToast(err.message); } };
+  $("btnLookupBarcode").onclick = async () => {
+    const code = $("prodBarcode").value.trim(); if (!code) return showToast("Isi barcode dulu."); showToast("Mencari info barcode...");
+    try {
+      const d = await (await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}?fields=product_name,image_front_small_url,image_url`)).json();
+      if (d.status !== 1 || !d.product) return showToast("Barcode belum ada di database publik.");
+      if (d.product.product_name && !$("prodName").value.trim()) $("prodName").value = d.product.product_name;
+      const iu = d.product.image_front_small_url || d.product.image_url; if (iu) updatePhotoPreview(iu);
+      showToast("Info produk ditemukan!");
+    } catch { showToast("Gagal mengambil info barcode."); }
+  };
+  $("btnSaveProduk").onclick = async () => {
+    const id = $("prodId").value, barcode = $("prodBarcode").value.trim() || ("NB-" + Date.now().toString(36).toUpperCase());
+    const name = $("prodName").value.trim(), price = Number($("prodPrice").value), stock = Math.max(0, Math.round(Number($("prodStock").value) || 0));
+    if (!name || price <= 0) return showToast("Lengkapi nama produk dan harga!");
+    const payload = { barcode, name, price, stock, image: currentProdImage || "" };
+    if (db) {
+      try {
+        if (id) await updateDoc(doc(db, "products", id), { ...payload, updatedAt: serverTimestamp() });
+        else await addDoc(collection(db, "products"), { ...payload, updatedAt: serverTimestamp() });
+        showToast("Produk disimpan ke Cloud.");
+      } catch (e) { return showToast("Gagal: " + e.message); }
+    } else {
+      if (id) productsList = productsList.map((p) => (p.id === id ? { ...payload, id } : p));
+      else productsList.unshift({ ...payload, id: "local-" + Date.now() });
+      saveLocal(); renderAll(); showToast("Produk disimpan.");
+    }
+    $("produkModal").classList.remove("show");
+  };
+  $("btnAskDeleteProduk").onclick = () => { $("confirmDeleteProd").style.display = "flex"; };
+  $("btnCancelDelProd").onclick = () => { $("confirmDeleteProd").style.display = "none"; };
+  $("btnDoDelProd").onclick = async () => {
+    const id = $("prodId").value; if (!id) return;
+    if (db) { try { await deleteDoc(doc(db, "products", id)); } catch (e) { return showToast(e.message); } }
+    else { productsList = productsList.filter((p) => p.id !== id); cart = cart.filter((c) => c.id !== id); saveLocal(); renderAll(); }
+    $("produkModal").classList.remove("show"); showToast("Produk dihapus.");
+  };
+
+  $("btnOpenNota").onclick = () => { notaRows = []; $("notaRowsWrap").innerHTML = ""; $("btnSaveNota").style.display = "none"; $("notaModal").classList.add("show"); };
+  $("btnCloseNota").onclick = () => $("notaModal").classList.remove("show");
+  document.querySelectorAll("#notaModal [data-margin]").forEach((b) => {
+    b.onclick = () => {
+      document.querySelectorAll("#notaModal [data-margin]").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active"); notaMargin = Number(b.dataset.margin);
+      notaRows.forEach((r) => { if (!r.matchedId && r.cost > 0) r.sell = roundUp500(r.cost * (1 + notaMargin / 100)); });
+      renderNotaRows();
+    };
+  });
+  $("btnParseNota").onclick = () => { const t = $("notaTextInput").value.trim(); if (!t) return showToast("Tempel teks nota dulu."); notaRows = parseNotaLines(t); if (!notaRows.length) return showToast("Tidak ada baris terbaca."); renderNotaRows(); showToast(`${notaRows.length} baris berhasil dibaca!`); };
+  $("btnSaveNota").onclick = async () => {
+    const valid = notaRows.filter((r) => r.name.trim() && r.sell > 0); if (!valid.length) return showToast("Pastikan nama & harga terisi.");
+    const tag = Date.now().toString(36).toUpperCase();
+    if (db) {
+      try {
+        const batch = writeBatch(db);
+        valid.forEach((r, i) => {
+          if (r.matchedId) batch.update(doc(db, "products", r.matchedId), { stock: increment(r.qty), price: r.sell, updatedAt: serverTimestamp() });
+          else batch.set(doc(collection(db, "products")), { barcode: `NB-${tag}-${i + 1}`, name: r.name.trim(), price: r.sell, stock: r.qty, image: "", updatedAt: serverTimestamp() });
+        });
+        await batch.commit(); showToast(`${valid.length} produk nota disimpan ke Cloud.`);
+      } catch (e) { return showToast("Gagal: " + e.message); }
+    } else {
+      valid.forEach((r, i) => {
+        if (r.matchedId) { const ex = productsList.find((p) => p.id === r.matchedId); if (ex) { ex.stock = Number(ex.stock || 0) + r.qty; ex.price = r.sell; } }
+        else productsList.unshift({ id: `local-${Date.now()}-${i}`, barcode: `NB-${tag}-${i + 1}`, name: r.name.trim(), price: r.sell, stock: r.qty, image: "" });
+      });
+      saveLocal(); renderAll(); showToast(`${valid.length} produk nota ditambahkan.`);
+    }
+    $("notaModal").classList.remove("show");
+  };
+
+  $("btnCloseReceipt").onclick = () => $("receiptModal").classList.remove("show");
+  $("btnReceiptPrint").onclick = () => window.print();
+  $("btnReceiptCopy").onclick = async () => { try { await navigator.clipboard.writeText(currentReceiptText); showToast("Struk disalin."); } catch { showToast("Gagal menyalin."); } };
+  $("btnBayar").onclick = () => {
+    const tot = getTotalCart(); $("bayarTotalText").textContent = rupiah(tot); $("inputUangBayar").value = tot;
+    const qc = $("quickCashBox"); qc.innerHTML = "";
+    [...new Set([tot, 10000, 20000, 50000, 100000])].forEach((n) => {
+      const c = document.createElement("button"); c.type = "button"; c.className = "btn btn-subtle btn-sm";
+      c.textContent = n === tot ? "Uang Pas" : rupiah(n);
+      c.onclick = () => { $("inputUangBayar").value = n; updateKembalian(); }; qc.appendChild(c);
+    });
+    updateKembalian(); $("bayarModal").classList.add("show");
+  };
+  $("inputUangBayar").oninput = updateKembalian;
+  $("btnCloseBayarModal").onclick = () => $("bayarModal").classList.remove("show");
+  $("btnProsesBayar").onclick = async () => {
+    const total = getTotalCart(), paid = Number($("inputUangBayar").value) || 0, change = paid - total;
+    if (change < 0 || !cart.length) return;
+    const items = cart.map((c) => ({ productId: c.id, barcode: c.barcode, name: c.name, price: c.price, qty: c.qty, subtotal: c.price * c.qty }));
+    if (db) {
+      try {
+        const batch = writeBatch(db);
+        batch.set(doc(collection(db, "transactions")), { total, paid, change, createdAt: serverTimestamp(), items });
+        cart.forEach((c) => batch.update(doc(db, "products", c.id), { stock: increment(-c.qty) }));
+        await batch.commit();
+      } catch (e) { return showToast("Gagal: " + e.message); }
+    } else {
+      transactionsList.unshift({ id: "trx-" + Date.now(), total, paid, change, items, createdAt: new Date().toISOString() });
+      cart.forEach((c) => { const p = productsList.find((x) => x.id === c.id); if (p) p.stock = Math.max(0, Number(p.stock) - c.qty); });
+      saveLocal();
+    }
+    cart = []; renderAll(); $("bayarModal").classList.remove("show");
+    openReceiptModal({ total, paid, change, items, createdAtLocal: new Date().toISOString() });
+  };
+
+  $("btnExportCsv").onclick = () => {
+    if (!transactionsList.length) return showToast("Belum ada transaksi.");
+    const rows = ["Waktu,Total,Bayar,Kembalian,Barang"];
+    transactionsList.forEach((t) => { rows.push(`"${getTrxDate(t)?.toLocaleString("id-ID") || ""}",${t.total},${t.paid},${t.change},"${(t.items || []).map((i) => `${i.name} (${i.qty}x)`).join("; ").replace(/"/g, '""')}"`); });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8;" }));
+    a.download = `laporan-kasir-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); showToast("File CSV/Excel diunduh.");
+  };
+
+  const openSettings = () => { $("rawFirebaseInput").value = activeConfig ? JSON.stringify(activeConfig, null, 2) : ""; $("shareBox").style.display = activeConfig ? "block" : "none"; $("localResetBox").style.display = activeConfig ? "none" : "flex"; $("cloudModal").classList.add("show"); };
+  $("btnOpenSettings").onclick = openSettings; $("btnMetaCloud").onclick = openSettings;
+  $("btnCloseCloudModal").onclick = () => $("cloudModal").classList.remove("show");
+  $("btnSaveStoreName").onclick = () => { storeName = $("inputStoreName").value.trim() || "Kasir Sejahtera"; localStorage.setItem(STORE_KEY, storeName); $("headerStoreName").textContent = storeName; showToast("Nama toko disimpan: " + storeName); };
+  $("btnSaveCloudConfig").onclick = () => { const cfg = parseFirebaseConfig($("rawFirebaseInput").value.trim()); if (!cfg) return showToast("Format firebaseConfig tidak valid!"); localStorage.setItem(FB_CFG_KEY, JSON.stringify(cfg)); location.reload(); };
+  $("btnCopyShareLink").onclick = async () => { if (!activeConfig) return; const url = `${location.origin}${location.pathname}?cfg=${encodeURIComponent(btoa(JSON.stringify(activeConfig)))}`; try { await navigator.clipboard.writeText(url); showToast("Link HP lain disalin!"); } catch { showToast("Gagal menyalin link."); } };
+  $("btnResetCloud").onclick = () => { localStorage.removeItem(FB_CFG_KEY); location.reload(); };
+  $("btnResetDemo").onclick = () => { productsList = DEFAULT_PRODUCTS.map((x) => ({ ...x })); transactionsList = []; cart = []; saveLocal(); renderAll(); showToast("Contoh produk dimuat ulang."); };
+
+  $("btnScanKasir").onclick = () => openScanner("kasir");
+  $("btnScanFooter").onclick = () => openScanner("kasir");
+  $("btnScanForProduk").onclick = () => { $("produkModal").classList.remove("show"); openScanner("produk"); };
+  $("btnCloseScanner").onclick = closeScanner;
+  $("btnRetryCam").onclick = () => startLiveCamera();
+  $("btnToggleSound").onclick = () => { soundEnabled = !soundEnabled; localStorage.setItem(SOUND_KEY, soundEnabled ? "1" : "0"); $("btnToggleSound").textContent = "Beep: " + (soundEnabled ? "ON" : "OFF"); if (soundEnabled) playBeep("ok"); };
+  $("btnSwitchCam").onclick = () => { if (camerasList.length < 2) return; activeCamIdx = (activeCamIdx + 1) % camerasList.length; startLiveCamera(camerasList[activeCamIdx].id); };
+  $("btnTorch").onclick = async () => { if (!html5QrCode || !torchSupported) return; torchOn = !torchOn; try { await html5QrCode.applyVideoConstraints({ advanced: [{ torch: torchOn }] }); $("btnTorch").textContent = torchOn ? "Senter ON" : "Senter"; } catch {} };
+  $("btnToggleManual").onclick = () => { const f = $("scanManualForm"); f.style.display = f.style.display === "none" ? "flex" : "none"; };
+  $("scanManualForm").onsubmit = (e) => { e.preventDefault(); const c = $("scanManualInput").value.trim(); if (!c) return; $("scanManualInput").value = ""; onCodeFound(c, "manual"); };
+  $("btnAddUnknown").onclick = async () => { const c = lastUnknownCode; await closeScanner(); openProdukModal(null, c); };
+  $("btnCopyCamErr").onclick = async () => { try { await navigator.clipboard.writeText(lastCamErrText); showToast("Info error disalin."); } catch { showToast("Gagal menyalin."); } };
+  $("btnBayarFromScan").onclick = async () => { await closeScanner(); $("btnBayar").click(); };
+
+  $("btnScanPhoto").onclick = () => $("scanPhotoInput").click();
+  $("btnScanGallery").onclick = () => $("scanGalleryInput").click();
+  $("btnQuickPhotoKasir").onclick = () => $("quickPhotoInput").click();
+  $("scanPhotoInput").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; handlePhotoScan(f, false); };
+  $("scanGalleryInput").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; handlePhotoScan(f, false); };
+  $("quickPhotoInput").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; handlePhotoScan(f, true); };
+
   $("btnRunDiag").onclick = runDiagCheck;
   $("btnDiagLive").onclick = () => openScanner("test");
   $("btnDiagPhoto").onclick = () => $("diagPhotoInput").click();
@@ -1203,6 +1180,35 @@
   };
   $("btnDiagBeep").onclick = () => { unlockAudio(); playBeep("ok"); showToast("Suara beep aktif!"); };
   $("btnDiagCopy").onclick = async () => { try { await navigator.clipboard.writeText(lastCamErrText); showToast("Info perangkat disalin."); } catch { showToast("Gagal menyalin."); } };
+
+  // ---- STARTUP PALING AKHIR ----
+  const params = new URLSearchParams(location.search);
+  if (params.get("cfg")) {
+    try {
+      const parsed = JSON.parse(atob(params.get("cfg")));
+      if (parsed.apiKey && parsed.projectId && parsed.appId) {
+        localStorage.setItem(FB_CFG_KEY, JSON.stringify(parsed));
+        history.replaceState({}, document.title, location.pathname);
+        showToast("Firebase Cloud otomatis terhubung!");
+      }
+    } catch {}
+  }
+  try { const s = localStorage.getItem(FB_CFG_KEY); if (s) activeConfig = JSON.parse(s); } catch {}
+  $("headerStoreName").textContent = storeName; $("inputStoreName").value = storeName;
+
+  if (activeConfig) {
+    try {
+      db = getFirestore(initializeApp(activeConfig));
+      onSnapshot(query(collection(db, "products"), orderBy("name")), (snap) => {
+        productsList = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderAll();
+      }, (err) => showToast("Error Firestore: " + err.message));
+      onSnapshot(query(collection(db, "transactions"), orderBy("createdAt", "desc"), limit(60)), (snap) => {
+        transactionsList = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderRiwayat(); updateModeBar();
+      });
+    } catch (e) { showToast("Gagal konek Cloud: " + e.message); activeConfig = null; loadLocal(); }
+  } else {
+    loadLocal();
+  }
 </script>
 </body>
 </html>
