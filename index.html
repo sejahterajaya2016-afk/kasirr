@@ -81,8 +81,9 @@
     .modal-sheet { background:#fff; width:100%; max-width:560px; border-radius:18px 18px 0 0; padding:15px; max-height:94dvh; overflow-y:auto; display:flex; flex-direction:column; gap:10px; box-shadow:0 24px 60px -20px rgba(15,23,42,.45); }
     .modal-sheet-lg { max-width:680px; }
     .scanner-box { width:100%; height:225px; border-radius:12px; overflow:hidden; background:#020617; position:relative; flex-shrink:0; }
-    #reader { width:100%; height:225px; }
-    #reader video { width:100% !important; height:225px !important; object-fit:cover !important; display:block; }
+    #reader { width:100%; height:225px; overflow:hidden; }
+    #reader video { width:100% !important; height:225px !important; object-fit:cover !important; display:block; transition:transform .2s ease; }
+    #reader.zoom-2x video { transform:scale(2); transform-origin:center center; }
     .scan-overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:16px; background:rgba(15,23,42,.88); color:#fff; z-index:5; }
     .diag-box { background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:11px; font-size:12px; color:#78350f; }
     .diag-box code { display:block; font-family:ui-monospace,monospace; word-break:break-all; margin:4px 0 6px; color:#92400e; }
@@ -215,10 +216,10 @@
       </div>
 
       <div class="card" style="font-size:13px;line-height:1.5;color:#334155;">
-        <b style="color:#0f172a;display:block;margin-bottom:6px;">Panduan Cepat Jika Barcode Susah Terbaca:</b>
-        <div>1. <b>Jarak pas:</b> Pegang HP sekitar <b>12–18 cm</b> dari barcode (jangan terlalu menempel agar fokus iPhone tajam).</div>
-        <div style="margin-top:4px;">2. <b>Cahaya cukup:</b> Ketuk tombol <b>Senter</b> di pojok kanan atas layar kamera jika ruangan agak gelap.</div>
-        <div style="margin-top:4px;">3. <b>Cadangan pasti jalan:</b> Jika barcode terlipat/lecek, tekan <b>Jepret Foto Barcode</b>.</div>
+        <b style="color:#0f172a;display:block;margin-bottom:6px;">Tips Scan Barcode Kecil di iPhone:</b>
+        <div>1. <b>Pakai Zoom 2x:</b> Ketuk tombol <b>Zoom 1x</b> di kanan atas kotak kamera agar jadi <b>Zoom 2x</b> (lalu tetap jaga jarak HP 12–18 cm).</div>
+        <div style="margin-top:4px;">2. <b>Nyalakan Senter:</b> Lampu senter membuat garis hitam-putih barcode kecil jauh lebih kontras dan cepat terbaca.</div>
+        <div style="margin-top:4px;">3. <b>Mode Foto:</b> Untuk barcode yang terlipat/buram, tekan <b>Jepret Foto Barcode</b>.</div>
       </div>
     </section>
   </div>
@@ -248,9 +249,10 @@
         <div id="camOverlaySub" style="font-size:12px;color:#cbd5e1;margin-top:4px;">Izinkan akses kamera jika diminta browser</div>
         <button id="btnRetryCam" class="btn btn-subtle btn-sm" style="margin-top:10px;display:none;">Coba Lagi Kamera</button>
       </div>
-      <div id="camTools" style="position:absolute;top:8px;right:8px;z-index:6;display:none;gap:6px;">
-        <button id="btnTorch" class="btn btn-sm" style="background:rgba(15,23,42,.75);color:#fff;display:none;">Senter</button>
-        <button id="btnSwitchCam" class="btn btn-sm" style="background:rgba(15,23,42,.75);color:#fff;">Putar</button>
+      <div id="camTools" style="position:absolute;top:8px;right:8px;z-index:6;display:none;gap:5px;">
+        <button id="btnZoom" class="btn btn-sm" style="background:rgba(15,23,42,.78);color:#fff;">Zoom 1x</button>
+        <button id="btnTorch" class="btn btn-sm" style="background:rgba(15,23,42,.78);color:#fff;display:none;">Senter</button>
+        <button id="btnSwitchCam" class="btn btn-sm" style="background:rgba(15,23,42,.78);color:#fff;">Putar</button>
       </div>
     </div>
 
@@ -283,7 +285,7 @@
       <img id="scanThumb" class="prod-thumb" style="display:none;" alt="" />
       <div style="min-width:0;flex:1;">
         <div id="scanStatus" style="font-size:13px;font-weight:700;">Arahkan kamera ke barcode barang</div>
-        <div id="scanSubStatus" style="font-size:12px;opacity:.8;">Jarak ideal 12-18 cm. Nyalakan Senter jika redup.</div>
+        <div id="scanSubStatus" style="font-size:12px;opacity:.8;">Untuk barcode kecil, ketuk Zoom 1x -> 2x & nyalakan Senter</div>
       </div>
       <button id="btnAddUnknown" class="btn btn-danger btn-sm" style="display:none;">+ Tambah</button>
     </div>
@@ -472,6 +474,8 @@
   let soundEnabled = localStorage.getItem(SOUND_KEY) !== "0";
   let currentProdImage = "", prodFilter = "all", currentReceiptText = "";
   let currentFacing = "environment", torchOn = false, torchSupported = false;
+  let zoomLevel = 1, zoomCaps = null, usingHwZoom = false;
+  let macroTimer = null, macroBusy = false, macroTick = 0, macroReader = null;
   let lastCamErrText = "", lastUnknownCode = "", notaMargin = 15, notaRows = [];
   let returnToProdukModal = false;
   let storeName = localStorage.getItem(STORE_KEY) || "Kasir Sejahtera";
@@ -603,6 +607,17 @@
     return { code: name || "CameraError", title: "Kamera live gagal dibuka", raw: (name ? name + ": " : "") + msg, tips: ["Gunakan tombol Jepret Foto Barcode di bawah.", "Pastikan izin Camera diaktifkan."] };
   }
 
+  function applyContrastBuffer(canvas, gain = 1.65) {
+    const ctx = canvas.getContext("2d");
+    const d = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < d.data.length; i += 4) {
+      const lum = 0.299 * d.data[i] + 0.587 * d.data[i + 1] + 0.114 * d.data[i + 2];
+      const v = Math.max(0, Math.min(255, Math.round((lum - 128) * gain + 128)));
+      d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
+    }
+    ctx.putImageData(d, 0, 0);
+  }
+
   async function decodeBarcodeFromFile(file) {
     if (typeof window.Html5Qrcode !== "function") throw new Error("Library scanner belum termuat.");
     const img = await new Promise((res, rej) => {
@@ -623,18 +638,10 @@
       if (rot === 90) { ctx.translate(c.width, 0); ctx.rotate(Math.PI / 2); }
       ctx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
       ctx.restore();
-      if (contrast) {
-        const d = ctx.getImageData(0, 0, c.width, c.height);
-        for (let i = 0; i < d.data.length; i += 4) {
-          const lum = 0.299 * d.data[i] + 0.587 * d.data[i + 1] + 0.114 * d.data[i + 2];
-          const v = Math.max(0, Math.min(255, Math.round((lum - 128) * 1.55 + 128)));
-          d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
-        }
-        ctx.putImageData(d, 0, 0);
-      }
+      if (contrast) applyContrastBuffer(c, 1.7);
       return c;
     }
-    const attempts = [makeCanvas(1400, 1, 0, false), makeCanvas(1280, 0.7, 0, false), makeCanvas(1280, 0.8, 0, true), makeCanvas(1280, 1, 90, false)];
+    const attempts = [makeCanvas(1800, 1, 0, false), makeCanvas(1600, 0.55, 0, false), makeCanvas(1600, 0.42, 0, true), makeCanvas(1400, 0.75, 0, true), makeCanvas(1400, 1, 90, false)];
     if ("BarcodeDetector" in window) {
       try {
         const det = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"] });
@@ -645,14 +652,14 @@
     try {
       for (const c of attempts) {
         try {
-          const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.92)); if (!blob) continue;
+          const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.94)); if (!blob) continue;
           const txt = await reader.scanFile(new File([blob], "scan.jpg", { type: "image/jpeg" }), false);
           if (txt && txt.trim()) return txt.trim();
         } catch {}
       }
       try { const raw = await reader.scanFile(file, false); if (raw && raw.trim()) return raw.trim(); } catch {}
     } finally { try { reader.clear(); } catch {} }
-    throw new Error("Barcode belum terbaca di foto. Coba jarak 15 cm, lurus, dan terang.");
+    throw new Error("Barcode belum terbaca. Coba jarak 15 cm, nyalakan Senter/lampu.");
   }
 
   function saveLocal() {
@@ -908,13 +915,71 @@
     }
   }
 
+  // ---- MESIN MAKRO HD UNTUK BARCODE KECIL ----
+  function stopMacroLoop() {
+    if (macroTimer) { clearInterval(macroTimer); macroTimer = null; }
+    macroBusy = false;
+  }
+
+  function startMacroLoop() {
+    stopMacroLoop();
+    if (!macroReader && typeof window.Html5Qrcode === "function") {
+      try { macroReader = new window.Html5Qrcode("photoReaderHidden", getScannerInitOpts()); } catch {}
+    }
+    const canvas = document.createElement("canvas");
+    macroTimer = setInterval(async () => {
+      if (macroBusy || scanCooldown || !html5QrCode) return;
+      const v = document.querySelector("#reader video");
+      if (!v || v.readyState < 2 || !v.videoWidth || !v.videoHeight) return;
+      macroBusy = true;
+      try {
+        macroTick++;
+        // Ambil potongan tengah video asli pada resolusi penuh (tanpa dikecilkan)
+        const cropW = zoomLevel === 2 ? 0.36 : 0.56;
+        const cropH = zoomLevel === 2 ? 0.24 : 0.34;
+        const sx = Math.round(v.videoWidth * (1 - cropW) / 2);
+        const sy = Math.round(v.videoHeight * (1 - cropH) / 2);
+        const sw = Math.max(200, Math.round(v.videoWidth * cropW));
+        const sh = Math.max(100, Math.round(v.videoHeight * cropH));
+        const scale = Math.max(1, Math.min(2, 920 / sw));
+        canvas.width = Math.round(sw * scale);
+        canvas.height = Math.round(sh * scale);
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(v, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+        if (macroTick % 2 === 0) applyContrastBuffer(canvas, 1.6);
+
+        if ("BarcodeDetector" in window) {
+          try {
+            const det = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"] });
+            const res = await det.detect(canvas);
+            if (res && res[0]?.rawValue) { await onCodeFound(res[0].rawValue, "live"); return; }
+          } catch {}
+        }
+        if (macroReader) {
+          const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.9));
+          if (blob) {
+            const code = await macroReader.scanFile(new File([blob], "m.jpg", { type: "image/jpeg" }), false);
+            if (code && code.trim()) await onCodeFound(code.trim(), "live");
+          }
+        }
+      } catch {} finally {
+        macroBusy = false;
+      }
+    }, 380);
+  }
+
   async function stopScanner() {
+    stopMacroLoop();
     if (html5QrCode) {
       try { if (html5QrCode.isScanning) await html5QrCode.stop(); } catch {}
       try { html5QrCode.clear(); } catch {}
       html5QrCode = null;
     }
-    torchOn = false; torchSupported = false; $("camTools").style.display = "none";
+    torchOn = false; torchSupported = false;
+    zoomLevel = 1; zoomCaps = null; usingHwZoom = false;
+    $("reader").classList.remove("zoom-2x");
+    $("btnZoom").textContent = "Zoom 1x";
+    $("camTools").style.display = "none";
   }
 
   async function startLiveCamera(facingOverride) {
@@ -936,30 +1001,34 @@
         height: Math.max(70, Math.min(140, Math.floor(h * 0.62)))
       });
 
-      const tryStart = async (constraint, useHd = true) => {
+      const tryStart = async (constraint, resPreset) => {
         await stopScanner();
         html5QrCode = new window.Html5Qrcode("reader", getScannerInitOpts());
         const cfg = { fps: 15, qrbox: qrboxFn };
-        if (useHd && typeof constraint === "object" && constraint.facingMode) {
-          cfg.videoConstraints = { facingMode: constraint.facingMode, width: { ideal: 1280 }, height: { ideal: 720 } };
+        if (resPreset && typeof constraint === "object" && constraint.facingMode) {
+          cfg.videoConstraints = { facingMode: constraint.facingMode, width: { ideal: resPreset.w }, height: { ideal: resPreset.h } };
         }
         await html5QrCode.start(constraint, cfg, (t) => onCodeFound(t, "live"), () => {});
       };
 
       try {
-        await tryStart({ facingMode: currentFacing }, true);
-      } catch (hdErr) {
+        await tryStart({ facingMode: currentFacing }, { w: 1920, h: 1080 });
+      } catch {
         try {
-          await tryStart({ facingMode: currentFacing }, false);
-        } catch (firstErr) {
-          const alt = currentFacing === "environment" ? "user" : "environment";
+          await tryStart({ facingMode: currentFacing }, { w: 1280, h: 720 });
+        } catch {
           try {
-            await tryStart({ facingMode: alt }, false);
-            currentFacing = alt;
-          } catch {
-            const devs = navigator.mediaDevices?.enumerateDevices ? (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput") : [];
-            if (!devs.length) throw firstErr;
-            await tryStart(devs[0].deviceId, false);
+            await tryStart({ facingMode: currentFacing }, null);
+          } catch (firstErr) {
+            const alt = currentFacing === "environment" ? "user" : "environment";
+            try {
+              await tryStart({ facingMode: alt }, null);
+              currentFacing = alt;
+            } catch {
+              const devs = navigator.mediaDevices?.enumerateDevices ? (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput") : [];
+              if (!devs.length) throw firstErr;
+              await tryStart(devs[0].deviceId, null);
+            }
           }
         }
       }
@@ -967,10 +1036,15 @@
       applyIosVideo();
       $("camOverlay").style.display = "none";
       try { await html5QrCode.applyVideoConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch {}
-      try { const caps = html5QrCode.getRunningTrackCapabilities(); torchSupported = Boolean(caps?.torch); } catch {}
+      try {
+        const caps = html5QrCode.getRunningTrackCapabilities();
+        torchSupported = Boolean(caps?.torch);
+        if (caps?.zoom && typeof caps.zoom.max === "number" && caps.zoom.max > 1) zoomCaps = caps.zoom;
+      } catch {}
       $("camTools").style.display = "flex";
       $("btnTorch").style.display = torchSupported ? "inline-flex" : "none";
-      setBanner("", "Arahkan kamera ke barcode barang", scanMode === "kasir" ? "Jarak 12-18 cm. Nyalakan Senter jika redup." : "Arahkan tepat ke garis barcode (12-18 cm)");
+      startMacroLoop();
+      setBanner("", "Arahkan kamera ke barcode barang", scanMode === "kasir" ? "Untuk barcode kecil, ketuk Zoom 1x -> 2x & nyalakan Senter" : "Jarak 12-18 cm. Ketuk Zoom 2x jika barcode kecil.");
     } catch (err) {
       await stopScanner();
       const env = await getEnvInfo();
@@ -1196,6 +1270,20 @@
   $("btnRetryCam").onclick = () => startLiveCamera();
   $("btnToggleSound").onclick = () => { soundEnabled = !soundEnabled; localStorage.setItem(SOUND_KEY, soundEnabled ? "1" : "0"); $("btnToggleSound").textContent = "Beep: " + (soundEnabled ? "ON" : "OFF"); if (soundEnabled) playBeep("ok"); };
   $("btnSwitchCam").onclick = () => startLiveCamera(currentFacing === "environment" ? "user" : "environment");
+  $("btnZoom").onclick = async () => {
+    zoomLevel = zoomLevel === 1 ? 2 : 1;
+    $("btnZoom").textContent = `Zoom ${zoomLevel}x`;
+    if (zoomCaps && html5QrCode) {
+      try {
+        const target = zoomLevel === 2 ? Math.min(zoomCaps.max, Math.max(zoomCaps.min, 2)) : zoomCaps.min;
+        await html5QrCode.applyVideoConstraints({ advanced: [{ zoom: target }] });
+        usingHwZoom = true;
+        $("reader").classList.remove("zoom-2x");
+        return;
+      } catch { usingHwZoom = false; }
+    }
+    $("reader").classList.toggle("zoom-2x", zoomLevel === 2);
+  };
   $("btnTorch").onclick = async () => { if (!html5QrCode || !torchSupported) return; torchOn = !torchOn; try { await html5QrCode.applyVideoConstraints({ advanced: [{ torch: torchOn }] }); $("btnTorch").textContent = torchOn ? "Senter ON" : "Senter"; } catch {} };
   $("btnToggleManual").onclick = () => { const f = $("scanManualForm"); f.style.display = f.style.display === "none" ? "flex" : "none"; };
   $("scanManualForm").onsubmit = (e) => { e.preventDefault(); const c = $("scanManualInput").value.trim(); if (!c) return; $("scanManualInput").value = ""; onCodeFound(c, "manual"); };
