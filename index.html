@@ -69,7 +69,9 @@
     .modal-backdrop.show { display:flex; }
     .modal-sheet { background:#fff; width:100%; max-width:540px; border-radius:16px 16px 0 0; padding:16px; max-height:94vh; overflow-y:auto; }
     .modal-sheet-scan { height:94vh; display:flex; flex-direction:column; padding:14px; overflow:hidden; }
-    .scanner-box { width:100%; max-height:215px; border-radius:12px; overflow:hidden; background:#000; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .scanner-box { width:100%; min-height:200px; max-height:230px; border-radius:12px; overflow:hidden; background:#000; flex-shrink:0; display:block; }
+    #reader { width:100%; display:block; }
+    #reader video { width:100% !important; max-height:230px; object-fit:cover; }
     .scan-banner { margin-top:8px; padding:10px 12px; border-radius:10px; background:#f1f5f9; border:1.5px solid var(--bd); display:flex; align-items:center; gap:10px; flex-shrink:0; transition:all .2s; }
     .scan-banner.ok { background:#dcfce7; border-color:#22c55e; }
     .scan-banner.err { background:#fee2e2; border-color:#ef4444; }
@@ -101,7 +103,6 @@
       <button id="btnOpenSetupBanner" class="btn btn-primary btn-sm">Hubungkan</button>
     </div>
 
-    <!-- TAB 1: KASIR -->
     <section id="page-kasir" class="page active" style="padding-bottom:115px;">
       <div class="card">
         <div class="row">
@@ -135,7 +136,6 @@
       </div>
     </section>
 
-    <!-- TAB 2: PRODUK -->
     <section id="page-produk" class="page">
       <div class="row" style="margin-bottom:8px;">
         <input id="searchProduk" class="input" placeholder="Cari produk atau barcode..." />
@@ -149,7 +149,6 @@
       <div id="produkList"><div class="empty-state">Hubungkan Firebase Cloud terlebih dahulu.</div></div>
     </section>
 
-    <!-- TAB 3: RIWAYAT -->
     <section id="page-riwayat" class="page">
       <div class="card" style="background:var(--p); color:#fff;">
         <div style="font-size:12px; opacity:.85;">Omzet Hari Ini</div>
@@ -171,7 +170,6 @@
   </nav>
 </div>
 
-<!-- MODAL PENGATURAN TOKO & CLOUD -->
 <div id="cloudModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="between" style="margin-bottom:10px;">
@@ -197,7 +195,6 @@
   </div>
 </div>
 
-<!-- MODAL SCANNER SPLIT-VIEW -->
 <div id="scannerModal" class="modal-backdrop">
   <div class="modal-sheet modal-sheet-scan">
     <div class="between" style="margin-bottom:8px; flex-shrink:0;">
@@ -207,7 +204,7 @@
         <button id="btnCloseScanner" class="btn btn-danger btn-sm">Tutup</button>
       </div>
     </div>
-    <div id="reader" class="scanner-box"></div>
+    <div class="scanner-box"><div id="reader"></div></div>
     <div id="scanBanner" class="scan-banner">
       <img id="scanThumb" class="prod-thumb" style="display:none;" alt="" />
       <div style="min-width:0; flex:1;">
@@ -234,7 +231,6 @@
   </div>
 </div>
 
-<!-- MODAL TAMBAH / EDIT PRODUK -->
 <div id="produkModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="between" style="margin-bottom:12px;">
@@ -281,7 +277,6 @@
   </div>
 </div>
 
-<!-- MODAL PEMBAYARAN -->
 <div id="bayarModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="between" style="margin-bottom:10px;">
@@ -301,7 +296,6 @@
   </div>
 </div>
 
-<!-- MODAL STRUK DIGITAL -->
 <div id="receiptModal" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="between" style="margin-bottom:10px;">
@@ -509,7 +503,6 @@
     });
   });
 
-  // KETUK CEPAT DI KASIR
   function renderQuickPick() {
     const wrap = document.getElementById("quickPickWrap"), strip = document.getElementById("quickPickStrip");
     const avail = productsList.filter((p) => (p.stock || 0) > 0).slice(0, 20);
@@ -530,7 +523,6 @@
     });
   }
 
-  // KASIR & LIVE CART
   const getTotalCart = () => cart.reduce((s, i) => s + i.price * i.qty, 0);
   const getTotalItems = () => cart.reduce((s, i) => s + i.qty, 0);
 
@@ -606,7 +598,6 @@
     showToast(addProductToCart(f).msg); manualInput.value = ""; quickRes.innerHTML = "";
   };
 
-  // BAYAR & STRUK DIGITAL
   const bayarModal = document.getElementById("bayarModal"), inputUangBayar = document.getElementById("inputUangBayar");
   const kembalianText = document.getElementById("kembalianText"), btnProsesBayar = document.getElementById("btnProsesBayar");
   const receiptModal = document.getElementById("receiptModal");
@@ -677,7 +668,6 @@
     finally { btnProsesBayar.disabled = false; btnProsesBayar.textContent = "✅ Proses & Simpan Transaksi"; }
   };
 
-  // PRODUK & FILTER STOK
   const produkModal = document.getElementById("produkModal"), searchProduk = document.getElementById("searchProduk");
   const prodImageFile = document.getElementById("prodImageFile"), prodImgPreview = document.getElementById("prodImgPreview");
   const prodImgPlaceholder = document.getElementById("prodImgPlaceholder"), btnRemovePhoto = document.getElementById("btnRemovePhoto");
@@ -800,7 +790,6 @@
     catch (e) { showToast("Gagal hapus: " + e.message); }
   };
 
-  // RIWAYAT & LAPORAN WA / CSV
   function renderRiwayat() {
     const el = document.getElementById("riwayatList"), today = new Date(); today.setHours(0, 0, 0, 0);
     let omzet = 0, cnt = 0;
@@ -852,7 +841,7 @@
     showToast("✅ File Excel/CSV berhasil diunduh");
   };
 
-  // SCANNER SPLIT-VIEW
+  // SCANNER SPLIT-VIEW (PERBAIKAN KAMERA)
   const scannerModal = document.getElementById("scannerModal"), scanBanner = document.getElementById("scanBanner");
   const scanStatus = document.getElementById("scanStatus"), scanSubStatus = document.getElementById("scanSubStatus");
   const scanThumb = document.getElementById("scanThumb");
@@ -867,8 +856,42 @@
     else scanThumb.style.display = "none";
   }
 
+  async function onBarcodeDecoded(code) {
+    if (scanCooldown) return;
+    scanCooldown = true;
+    if (scanMode === "produk") {
+      playBeep("ok"); await closeScanner();
+      document.getElementById("prodBarcode").value = code;
+      const exist = productsList.find((p) => p.barcode === code);
+      if (exist) { openProdukModal(exist); showToast("Produk sudah ada! Mode Edit."); }
+      else {
+        photoHint.textContent = "Mencari info barcode...";
+        const info = await lookupBarcodePublic(code);
+        if (info) {
+          if (info.name && !document.getElementById("prodName").value) document.getElementById("prodName").value = info.name;
+          if (info.image) { updatePhotoPreview(info.image); photoHint.textContent = "✅ Foto ditemukan dari barcode!"; }
+          else photoHint.textContent = "Nama ditemukan, klik Simpan untuk gambar AI";
+        } else photoHint.textContent = "Isi nama produk lalu klik Gambar AI atau Simpan";
+        showToast("Barcode terisi: " + code);
+      }
+    } else {
+      const found = productsList.find((p) => p.barcode === code);
+      if (!found) {
+        playBeep("err");
+        setBanner("err", "❌ Barcode Tidak Terdaftar", `Kode: ${code} belum ada di menu Produk`);
+      } else {
+        const res = addProductToCart(found);
+        playBeep(res.ok ? "ok" : "err");
+        if (res.ok) setBanner("ok", res.title, res.sub, found.image);
+        else setBanner("err", res.msg, `Kode: ${code}`, found.image);
+      }
+      setTimeout(() => { scanCooldown = false; }, 1200);
+    }
+  }
+
   async function openScanner(mode) {
     if (!db) { showToast("Hubungkan Firebase Cloud dulu!"); return openCloudModal(); }
+    await closeScanner(false);
     scanMode = mode; scanCooldown = false;
     const isKasir = mode === "kasir";
     document.getElementById("scannerTitle").textContent = isKasir ? "Scan Barang Belanja" : "Scan Barcode Produk";
@@ -878,56 +901,41 @@
     setBanner("", "Membuka kamera...", "Izinkan akses kamera jika diminta");
     scannerModal.classList.add("show");
 
+    const scanCfg = {
+      fps: 10,
+      qrbox: (w, h) => ({ width: Math.max(120, Math.floor(w * 0.75)), height: Math.max(80, Math.floor(h * 0.55)) })
+    };
+
     try {
       html5QrCode = new window.Html5Qrcode("reader");
-      await html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 240, height: 120 } }, async (code) => {
-        if (scanCooldown) return; scanCooldown = true;
-        if (scanMode === "produk") {
-          playBeep("ok"); await closeScanner();
-          document.getElementById("prodBarcode").value = code;
-          const exist = productsList.find((p) => p.barcode === code);
-          if (exist) { openProdukModal(exist); showToast("Produk sudah ada! Mode Edit."); }
-          else {
-            photoHint.textContent = "Mencari info barcode...";
-            const info = await lookupBarcodePublic(code);
-            if (info) {
-              if (info.name && !document.getElementById("prodName").value) document.getElementById("prodName").value = info.name;
-              if (info.image) { updatePhotoPreview(info.image); photoHint.textContent = "✅ Foto ditemukan dari barcode!"; }
-              else photoHint.textContent = "Nama ditemukan, klik Simpan untuk gambar AI";
-            } else photoHint.textContent = "Isi nama produk lalu klik Gambar AI atau Simpan";
-            showToast("Barcode terisi: " + code);
-          }
-        } else {
-          const found = productsList.find((p) => p.barcode === code);
-          if (!found) {
-            playBeep("err");
-            setBanner("err", "❌ Barcode Tidak Terdaftar", `Kode: ${code} belum ada di menu Produk`);
-          } else {
-            const res = addProductToCart(found);
-            playBeep(res.ok ? "ok" : "err");
-            if (res.ok) setBanner("ok", res.title, res.sub, found.image);
-            else setBanner("err", res.msg, `Kode: ${code}`, found.image);
-          }
-          setTimeout(() => { scanCooldown = false; }, 1200);
-        }
-      }, () => {});
+      try {
+        await html5QrCode.start({ facingMode: "environment" }, scanCfg, onBarcodeDecoded, () => {});
+      } catch (firstErr) {
+        const cams = await window.Html5Qrcode.getCameras();
+        if (!cams || !cams.length) throw firstErr;
+        const back = cams.find((c) => /back|rear|environment/i.test(c.label)) || cams[cams.length - 1];
+        await html5QrCode.start(back.id, scanCfg, onBarcodeDecoded, () => {});
+      }
       setBanner("", "Arahkan kamera ke barcode barang", isKasir ? "Barang yang di-scan langsung masuk ke daftar di bawah" : "Otomatis mengisi kode barcode produk");
-    } catch {
-      setBanner("err", "❌ Gagal membuka kamera", "Pastikan link HTTPS & izin kamera aktif");
+    } catch (err) {
+      setBanner("err", "❌ Gagal membuka kamera", String(err?.message || err || "Pastikan izin kamera diizinkan"));
     }
   }
 
-  async function closeScanner() {
-    if (html5QrCode) { try { if (html5QrCode.isScanning) await html5QrCode.stop(); html5QrCode.clear(); } catch {} html5QrCode = null; }
-    scannerModal.classList.remove("show");
+  async function closeScanner(hideModal = true) {
+    if (html5QrCode) {
+      try { if (html5QrCode.isScanning) await html5QrCode.stop(); html5QrCode.clear(); } catch {}
+      html5QrCode = null;
+    }
+    if (hideModal) scannerModal.classList.remove("show");
   }
 
   document.getElementById("btnScanKasir").onclick = () => { unlockAudio(); openScanner("kasir"); };
   document.getElementById("btnScanForProduk").onclick = () => { unlockAudio(); openScanner("produk"); };
   document.getElementById("btnTestSound").onclick = () => { unlockAudio(); playBeep("ok"); showToast("🔊 Bunyi aktif!"); };
-  document.getElementById("btnCloseScanner").onclick = closeScanner;
+  document.getElementById("btnCloseScanner").onclick = () => closeScanner(true);
   document.getElementById("btnBayarFromScan").onclick = async () => {
-    await closeScanner();
+    await closeScanner(true);
     document.getElementById("btnBayar").click();
   };
 </script>
