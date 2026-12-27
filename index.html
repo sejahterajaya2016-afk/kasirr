@@ -80,9 +80,9 @@
     @media(min-width:640px) { .modal-backdrop { align-items:center; padding:16px; } .modal-sheet { border-radius:18px !important; } }
     .modal-sheet { background:#fff; width:100%; max-width:560px; border-radius:18px 18px 0 0; padding:15px; max-height:94dvh; overflow-y:auto; display:flex; flex-direction:column; gap:10px; box-shadow:0 24px 60px -20px rgba(15,23,42,.45); }
     .modal-sheet-lg { max-width:680px; }
-    .scanner-box { width:100%; min-height:220px; max-height:260px; border-radius:12px; overflow:hidden; background:#020617; position:relative; flex-shrink:0; display:block; }
-    #reader { width:100%; display:block; }
-    #reader video { width:100% !important; max-height:260px; object-fit:cover; display:block; }
+    .scanner-box { width:100%; min-height:220px; max-height:280px; border-radius:12px; overflow:hidden; background:#020617; position:relative; flex-shrink:0; }
+    #reader { width:100%; }
+    #reader video { width:100% !important; height:auto !important; display:block; }
     .scan-overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:16px; background:rgba(15,23,42,.88); color:#fff; z-index:5; }
     .diag-box { background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:11px; font-size:12px; color:#78350f; }
     .diag-box code { display:block; font-family:ui-monospace,monospace; word-break:break-all; margin:4px 0 6px; color:#92400e; }
@@ -250,7 +250,7 @@
       </div>
       <div id="camTools" style="position:absolute;top:8px;right:8px;z-index:6;display:none;gap:6px;">
         <button id="btnTorch" class="btn btn-sm" style="background:rgba(15,23,42,.75);color:#fff;display:none;">Senter</button>
-        <button id="btnSwitchCam" class="btn btn-sm" style="background:rgba(15,23,42,.75);color:#fff;display:none;">Putar</button>
+        <button id="btnSwitchCam" class="btn btn-sm" style="background:rgba(15,23,42,.75);color:#fff;">Putar</button>
       </div>
     </div>
 
@@ -471,7 +471,7 @@
   let html5QrCode = null, scanMode = "kasir", scanCooldown = false, audioCtx = null;
   let soundEnabled = localStorage.getItem(SOUND_KEY) !== "0";
   let currentProdImage = "", prodFilter = "all", currentReceiptText = "";
-  let camerasList = [], activeCamIdx = 0, torchOn = false, torchSupported = false;
+  let currentFacing = "environment", torchOn = false, torchSupported = false;
   let lastCamErrText = "", lastUnknownCode = "", notaMargin = 15, notaRows = [];
   let storeName = localStorage.getItem(STORE_KEY) || "Kasir Sejahtera";
 
@@ -874,7 +874,13 @@
 
   function applyIosVideo() {
     const v = document.querySelector("#reader video");
-    if (v) { v.setAttribute("playsinline", "true"); v.setAttribute("webkit-playsinline", "true"); v.muted = true; }
+    if (v) {
+      v.playsInline = true;
+      v.setAttribute("playsinline", "true");
+      v.setAttribute("webkit-playsinline", "true");
+      v.muted = true;
+      if (v.paused) v.play().catch(() => {});
+    }
   }
 
   async function stopScanner() {
@@ -886,8 +892,9 @@
     torchOn = false; torchSupported = false; $("camTools").style.display = "none";
   }
 
-  async function startLiveCamera(explicitId) {
+  async function startLiveCamera(facingOverride) {
     await stopScanner();
+    if (facingOverride) currentFacing = facingOverride;
     $("camOverlay").style.display = "flex";
     $("btnRetryCam").style.display = "none";
     $("camOverlayTitle").textContent = "Membuka kamera...";
@@ -913,28 +920,26 @@
         await html5QrCode.start(constraint, cfg, (t) => onCodeFound(t, "live"), () => {});
       };
 
-      if (explicitId) {
-        await tryStart(explicitId);
-      } else {
+      try {
+        await tryStart({ facingMode: currentFacing });
+      } catch (firstErr) {
+        const alt = currentFacing === "environment" ? "user" : "environment";
         try {
-          await tryStart({ facingMode: "environment" });
-        } catch (firstErr) {
-          const cams = await window.Html5Qrcode.getCameras();
-          if (!cams?.length) throw firstErr;
-          const back = cams.find((c) => /back|rear|environment/i.test(c.label)) || cams[cams.length - 1];
-          await tryStart(back.id);
+          await tryStart({ facingMode: alt });
+          currentFacing = alt;
+        } catch {
+          const devs = navigator.mediaDevices?.enumerateDevices ? (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput") : [];
+          if (!devs.length) throw firstErr;
+          await tryStart(devs[0].deviceId);
         }
       }
 
       applyIosVideo();
       $("camOverlay").style.display = "none";
-      try { camerasList = await window.Html5Qrcode.getCameras() || []; } catch {}
+      // JANGAN memanggil Html5Qrcode.getCameras() setelah kamera nyala (itu yang bikin layar iPhone gelap!)
       try { const caps = html5QrCode.getRunningTrackCapabilities(); torchSupported = Boolean(caps?.torch); } catch {}
-      if (camerasList.length > 1 || torchSupported) {
-        $("camTools").style.display = "flex";
-        $("btnSwitchCam").style.display = camerasList.length > 1 ? "inline-flex" : "none";
-        $("btnTorch").style.display = torchSupported ? "inline-flex" : "none";
-      }
+      $("camTools").style.display = "flex";
+      $("btnTorch").style.display = torchSupported ? "inline-flex" : "none";
       setBanner("", "Arahkan kamera ke barcode barang", scanMode === "kasir" ? "Scan terus atau pakai Jepret Foto Barcode" : "Otomatis mengisi kode barcode");
     } catch (err) {
       await stopScanner();
@@ -963,7 +968,7 @@
     $("scanManualForm").style.display = "none";
     renderCart();
     $("scannerModal").classList.add("show");
-    await startLiveCamera();
+    await startLiveCamera("environment");
   }
 
   async function closeScanner() { await stopScanner(); $("scannerModal").classList.remove("show"); }
@@ -997,7 +1002,6 @@
     lastCamErrText = `Perangkat: ${env.device} (${env.browser})\nHTTPS: ${env.https} (${env.protocol})\nIframe: ${env.inIframe}\nIzin: ${env.perm}\nKamera: ${count}\nLibLoaded: ${env.libLoaded}\nInApp: ${env.isInApp}`;
   }
 
-  // ---- PASANG SEMUA TOMBOL ----
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.onclick = () => {
       document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
@@ -1154,7 +1158,7 @@
   $("btnCloseScanner").onclick = closeScanner;
   $("btnRetryCam").onclick = () => startLiveCamera();
   $("btnToggleSound").onclick = () => { soundEnabled = !soundEnabled; localStorage.setItem(SOUND_KEY, soundEnabled ? "1" : "0"); $("btnToggleSound").textContent = "Beep: " + (soundEnabled ? "ON" : "OFF"); if (soundEnabled) playBeep("ok"); };
-  $("btnSwitchCam").onclick = () => { if (camerasList.length < 2) return; activeCamIdx = (activeCamIdx + 1) % camerasList.length; startLiveCamera(camerasList[activeCamIdx].id); };
+  $("btnSwitchCam").onclick = () => startLiveCamera(currentFacing === "environment" ? "user" : "environment");
   $("btnTorch").onclick = async () => { if (!html5QrCode || !torchSupported) return; torchOn = !torchOn; try { await html5QrCode.applyVideoConstraints({ advanced: [{ torch: torchOn }] }); $("btnTorch").textContent = torchOn ? "Senter ON" : "Senter"; } catch {} };
   $("btnToggleManual").onclick = () => { const f = $("scanManualForm"); f.style.display = f.style.display === "none" ? "flex" : "none"; };
   $("scanManualForm").onsubmit = (e) => { e.preventDefault(); const c = $("scanManualInput").value.trim(); if (!c) return; $("scanManualInput").value = ""; onCodeFound(c, "manual"); };
@@ -1181,7 +1185,6 @@
   $("btnDiagBeep").onclick = () => { unlockAudio(); playBeep("ok"); showToast("Suara beep aktif!"); };
   $("btnDiagCopy").onclick = async () => { try { await navigator.clipboard.writeText(lastCamErrText); showToast("Info perangkat disalin."); } catch { showToast("Gagal menyalin."); } };
 
-  // ---- STARTUP PALING AKHIR ----
   const params = new URLSearchParams(location.search);
   if (params.get("cfg")) {
     try {
