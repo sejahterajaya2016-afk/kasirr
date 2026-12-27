@@ -80,7 +80,7 @@
     @media(min-width:640px) { .modal-backdrop { align-items:center; padding:16px; } .modal-sheet { border-radius:18px !important; } }
     .modal-sheet { background:#fff; width:100%; max-width:560px; border-radius:18px 18px 0 0; padding:15px; max-height:94dvh; overflow-y:auto; display:flex; flex-direction:column; gap:10px; box-shadow:0 24px 60px -20px rgba(15,23,42,.45); }
     .modal-sheet-lg { max-width:680px; }
-    .scanner-box { width:100%; height:220px; border-radius:12px; overflow:hidden; background:#020617; position:relative; flex-shrink:0; }
+    .scanner-box { width:100%; height:240px; border-radius:12px; overflow:hidden; background:#020617; position:relative; flex-shrink:0; }
     #reader { width:100%; height:100%; }
     #reader video { width:100% !important; height:100% !important; object-fit:cover !important; display:block; }
     .scan-overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:16px; background:rgba(15,23,42,.88); color:#fff; z-index:5; }
@@ -104,7 +104,7 @@
       #receiptPrintArea { position:fixed; left:0; top:0; width:78mm; border:none; font-size:12px; padding:4mm; background:#fff !important; color:#000 !important; }
     }
   </style>
-<script src="/_aistudio-iframe.js?v=b4dec409"></script></head>
+</head>
 <body>
 <div class="app-shell">
   <header>
@@ -454,7 +454,7 @@
 </div>
 
 <div id="toast" class="toast"></div>
-<div id="photoReaderHidden" style="display:none;"></div>
+<div id="photoReaderHidden" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;"></div>
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
@@ -1257,7 +1257,26 @@
 
   function applyIosVideo() {
     const v = document.querySelector("#reader video");
-    if (v) { v.setAttribute("playsinline", "true"); v.setAttribute("webkit-playsinline", "true"); v.muted = true; v.autoplay = true; v.play().catch(() => {}); }
+    if (v) {
+      v.setAttribute("playsinline", "true");
+      v.setAttribute("webkit-playsinline", "true");
+      v.setAttribute("muted", "true");
+      v.setAttribute("autoplay", "true");
+      v.controls = false;
+      v.muted = true;
+      v.autoplay = true;
+      v.playsInline = true;
+      v.play().catch(() => {});
+    }
+  }
+
+  function watchReaderVideo() {
+    const el = $("reader");
+    if (!el || typeof MutationObserver === "undefined") return null;
+    applyIosVideo();
+    const obs = new MutationObserver(() => applyIosVideo());
+    obs.observe(el, { childList: true, subtree: true });
+    return obs;
   }
 
   async function stopScanner() {
@@ -1269,44 +1288,63 @@
     torchOn = false; torchSupported = false; $("camTools").style.display = "none";
   }
 
+  async function tryStartFreshCamera(cfg, camArg) {
+    const qr = new window.Html5Qrcode("reader", { verbose: false });
+    html5QrCode = qr;
+    try {
+      await qr.start(camArg, cfg, (t) => onCodeFound(t, "live"), () => {});
+      return qr;
+    } catch (err) {
+      try { if (qr.isScanning) await qr.stop(); } catch {}
+      try { qr.clear(); } catch {}
+      if (html5QrCode === qr) html5QrCode = null;
+      throw err;
+    }
+  }
+
   async function startLiveCamera(explicitId) {
-    await stopScanner();
+    if (html5QrCode) await stopScanner();
     $("camOverlay").style.display = "flex";
     $("btnRetryCam").style.display = "none";
     $("camOverlayTitle").textContent = "Membuka kamera...";
     $("camOverlaySub").textContent = "Ketuk Izinkan jika browser meminta akses";
     $("camDiagBox").style.display = "none";
 
-    const env = await getEnvInfo();
-    await new Promise((r) => setTimeout(r, 180));
-
+    const obs = watchReaderVideo();
     try {
-      if (!env.libLoaded) throw new Error("Library html5-qrcode gagal dimuat dari CDN.");
-      if (!env.https) throw new Error("Koneksi harus HTTPS untuk kamera live.");
-      if (!env.hasMedia) throw new Error("navigator.mediaDevices.getUserMedia tidak didukung.");
+      if (typeof window.Html5Qrcode !== "function") throw new Error("Library html5-qrcode gagal dimuat dari CDN.");
+      if (!window.isSecureContext) throw new Error("Koneksi harus HTTPS untuk kamera live.");
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("navigator.mediaDevices.getUserMedia tidak didukung.");
 
-      html5QrCode = new window.Html5Qrcode("reader", { verbose: false });
-      const cfg = { fps: 10, qrbox: (w, h) => ({ width: Math.max(120, Math.min(300, Math.floor(w * 0.78))), height: Math.max(84, Math.min(160, Math.floor(h * 0.56))) }) };
+      // Call getUserMedia immediately inside the user click gesture (critical for iPhone Safari/Chrome)
+      const cfg = {
+        fps: 10,
+        qrbox: (w, h) => ({
+          width: Math.max(100, Math.min(300, Math.floor(Math.min(w, 420) * 0.78))),
+          height: Math.max(70, Math.min(160, Math.floor(Math.min(h, 320) * 0.56)))
+        })
+      };
+
+      let activeQr = null;
       if (explicitId) {
-        await html5QrCode.start(explicitId, cfg, (t) => onCodeFound(t, "live"), () => {});
+        activeQr = await tryStartFreshCamera(cfg, explicitId);
       } else {
-        let ok = false, lastErr = null;
-        for (const c of [{ facingMode: { exact: "environment" } }, { facingMode: "environment" }, { facingMode: "user" }]) {
-          if (ok) break;
-          try { await html5QrCode.start(c, cfg, (t) => onCodeFound(t, "live"), () => {}); ok = true; } catch (e) { lastErr = e; }
+        let lastErr = null;
+        for (const c of [{ facingMode: "environment" }, { facingMode: "user" }]) {
+          try { activeQr = await tryStartFreshCamera(cfg, c); break; } catch (e) { lastErr = e; }
         }
-        if (!ok) {
+        if (!activeQr) {
           const cams = await window.Html5Qrcode.getCameras();
           if (!cams?.length) throw lastErr || new Error("Kamera tidak ditemukan.");
-          const back = cams.find((c) => /back|rear|environment/i.test(c.label)) || cams[cams.length - 1];
-          await html5QrCode.start(back.id, cfg, (t) => onCodeFound(t, "live"), () => {});
+          const back = cams.find((c) => /back|rear|environment|belakang/i.test(c.label)) || cams[cams.length - 1];
+          activeQr = await tryStartFreshCamera(cfg, back.id);
         }
       }
 
       applyIosVideo();
       $("camOverlay").style.display = "none";
       try { camerasList = await window.Html5Qrcode.getCameras() || []; } catch {}
-      try { const caps = html5QrCode.getRunningTrackCapabilities(); torchSupported = Boolean(caps?.torch); } catch {}
+      try { const caps = activeQr.getRunningTrackCapabilities(); torchSupported = Boolean(caps?.torch); } catch {}
       if (camerasList.length > 1 || torchSupported) {
         $("camTools").style.display = "flex";
         $("btnSwitchCam").style.display = camerasList.length > 1 ? "inline-flex" : "none";
@@ -1315,6 +1353,7 @@
       setBanner("", "Arahkan kamera ke barcode barang", scanMode === "kasir" ? "Scan terus atau pakai Jepret Foto Barcode" : "Otomatis mengisi kode barcode");
     } catch (err) {
       await stopScanner();
+      const env = await getEnvInfo();
       const det = classifyError(err, env);
       $("camOverlayTitle").textContent = det.title;
       $("camOverlaySub").textContent = "Pakai tombol Jepret Foto Barcode di bawah.";
@@ -1326,10 +1365,12 @@
       $("camDiagMeta").textContent = `Protokol: ${env.protocol} · Izin: ${env.perm} · InApp: ${env.isInApp ? "Ya" : "Tidak"}`;
       lastCamErrText = `Perangkat: ${env.device} (${env.browser})\nProtokol: ${env.protocol} (HTTPS:${env.https})\nIzin: ${env.perm}\nError: [${det.code}] ${det.raw}`;
       setBanner("err", det.title, "Gunakan tombol Jepret Foto Barcode di bawah.");
+    } finally {
+      if (obs) obs.disconnect();
     }
   }
 
-  async function openScanner(mode) {
+  function openScanner(mode) {
     unlockAudio(); scanMode = mode; scanCooldown = false;
     const isKasir = mode === "kasir";
     $("scannerTitle").textContent = isKasir ? "Scan Barang Belanja" : mode === "produk" ? "Scan Barcode Produk" : "Tes Kamera & Barcode";
@@ -1339,7 +1380,7 @@
     $("scanManualForm").style.display = "none";
     renderCart();
     $("scannerModal").classList.add("show");
-    await startLiveCamera();
+    void startLiveCamera();
   }
 
   async function closeScanner() { await stopScanner(); $("scannerModal").classList.remove("show"); }
