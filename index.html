@@ -80,9 +80,9 @@
     @media(min-width:640px) { .modal-backdrop { align-items:center; padding:16px; } .modal-sheet { border-radius:18px !important; } }
     .modal-sheet { background:#fff; width:100%; max-width:560px; border-radius:18px 18px 0 0; padding:15px; max-height:94dvh; overflow-y:auto; display:flex; flex-direction:column; gap:10px; box-shadow:0 24px 60px -20px rgba(15,23,42,.45); }
     .modal-sheet-lg { max-width:680px; }
-    .scanner-box { width:100%; min-height:220px; max-height:280px; border-radius:12px; overflow:hidden; background:#020617; position:relative; flex-shrink:0; }
-    #reader { width:100%; }
-    #reader video { width:100% !important; height:auto !important; display:block; }
+    .scanner-box { width:100%; height:225px; border-radius:12px; overflow:hidden; background:#020617; position:relative; flex-shrink:0; }
+    #reader { width:100%; height:225px; }
+    #reader video { width:100% !important; height:225px !important; object-fit:cover !important; display:block; }
     .scan-overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:16px; background:rgba(15,23,42,.88); color:#fff; z-index:5; }
     .diag-box { background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:11px; font-size:12px; color:#78350f; }
     .diag-box code { display:block; font-family:ui-monospace,monospace; word-break:break-all; margin:4px 0 6px; color:#92400e; }
@@ -909,8 +909,8 @@
       const cfg = {
         fps: 10,
         qrbox: (w, h) => ({
-          width: Math.max(50, Math.min(280, Math.floor(w * 0.75))),
-          height: Math.max(50, Math.min(150, Math.floor(h * 0.52)))
+          width: Math.max(120, Math.min(280, Math.floor(w * 0.78))),
+          height: Math.max(70, Math.min(130, Math.floor(h * 0.56)))
         })
       };
 
@@ -936,7 +936,6 @@
 
       applyIosVideo();
       $("camOverlay").style.display = "none";
-      // JANGAN memanggil Html5Qrcode.getCameras() setelah kamera nyala (itu yang bikin layar iPhone gelap!)
       try { const caps = html5QrCode.getRunningTrackCapabilities(); torchSupported = Boolean(caps?.torch); } catch {}
       $("camTools").style.display = "flex";
       $("btnTorch").style.display = torchSupported ? "inline-flex" : "none";
