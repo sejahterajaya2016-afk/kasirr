@@ -88,6 +88,7 @@
     .diag-box { background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:11px; font-size:12px; color:#78350f; }
     .diag-box code { display:block; font-family:ui-monospace,monospace; word-break:break-all; margin:4px 0 6px; color:#92400e; }
     .diag-box ul { margin:4px 0 6px; padding-left:18px; line-height:1.45; }
+    .dup-box { background:#fef2f2; border:1.5px solid #fca5a5; border-radius:10px; padding:10px 12px; font-size:12px; color:#991b1b; }
     .scan-banner { padding:10px 12px; border-radius:10px; background:#f8fafc; border:1px solid var(--bd); display:flex; align-items:center; gap:10px; }
     .scan-banner.ok { background:#ecfdf5; border-color:#6ee7b7; color:#065f46; }
     .scan-banner.err { background:#fef2f2; border-color:#fca5a5; color:#991b1b; }
@@ -217,9 +218,9 @@
 
       <div class="card" style="font-size:13px;line-height:1.5;color:#334155;">
         <b style="color:#0f172a;display:block;margin-bottom:6px;">Tips Scan Barcode Kecil di iPhone:</b>
-        <div>1. <b>Pakai Zoom 2x:</b> Ketuk tombol <b>Zoom 1x</b> di kanan atas kotak kamera agar jadi <b>Zoom 2x</b> (lalu tetap jaga jarak HP 12–18 cm).</div>
-        <div style="margin-top:4px;">2. <b>Nyalakan Senter:</b> Lampu senter membuat garis hitam-putih barcode kecil jauh lebih kontras dan cepat terbaca.</div>
-        <div style="margin-top:4px;">3. <b>Mode Foto:</b> Untuk barcode yang terlipat/buram, tekan <b>Jepret Foto Barcode</b>.</div>
+        <div>1. <b>Pakai Zoom 2x:</b> Ketuk tombol <b>Zoom 1x</b> di kanan atas kotak kamera agar jadi <b>Zoom 2x</b> (tetap jaga jarak HP 12–18 cm).</div>
+        <div style="margin-top:4px;">2. <b>Nyalakan Senter:</b> Lampu senter membuat garis hitam-putih barcode kecil jauh lebih kontras.</div>
+        <div style="margin-top:4px;">3. <b>Cegah Double:</b> Saat menambah produk baru, barcode yang sudah ada otomatis ditolak agar tidak ganda.</div>
       </div>
     </section>
   </div>
@@ -362,6 +363,14 @@
         <button id="btnScanForProduk" class="btn btn-primary">Scan</button>
       </div>
     </div>
+
+    <!-- KOTAK PERINGATAN ANTI-DOUBLE -->
+    <div id="dupBarcodeBox" class="dup-box" style="display:none;">
+      <div style="font-weight:700;margin-bottom:3px;">⛔ Barcode sudah terdaftar — tidak bisa ditambahkan lagi!</div>
+      <div id="dupBarcodeInfo"></div>
+      <button type="button" id="btnSwitchToExisting" class="btn btn-outline btn-sm" style="margin-top:8px;border-color:#dc2626;color:#dc2626;">Edit Produk Ini Saja</button>
+    </div>
+
     <div class="field"><label>Nama Produk</label><input id="prodName" class="input" placeholder="Contoh: Indomie Goreng" /></div>
     <div class="grid-2">
       <div class="field"><label>Harga Jual (Rp)</label><input id="prodPrice" type="number" inputmode="numeric" class="input" placeholder="3500" /></div>
@@ -477,7 +486,7 @@
   let zoomLevel = 1, zoomCaps = null, usingHwZoom = false;
   let macroTimer = null, macroBusy = false, macroTick = 0, macroReader = null;
   let lastCamErrText = "", lastUnknownCode = "", notaMargin = 15, notaRows = [];
-  let returnToProdukModal = false;
+  let returnToProdukModal = false, isSavingProd = false, isSavingTrx = false;
   let storeName = localStorage.getItem(STORE_KEY) || "Kasir Sejahtera";
 
   const $ = (id) => document.getElementById(id);
@@ -775,6 +784,35 @@
     });
   }
 
+  // ---- CEK ANTI-DOUBLE BARCODE PRODUK ----
+  function findDuplicateByBarcode(code, ignoreId = "") {
+    const clean = String(code || "").trim();
+    if (!clean) return null;
+    return productsList.find((p) => String(p.barcode || "").trim() === clean && p.id !== ignoreId) || null;
+  }
+
+  function checkDuplicateBarcode() {
+    const code = $("prodBarcode").value.trim();
+    const editingId = $("prodId").value;
+    const dup = findDuplicateByBarcode(code, editingId);
+    const box = $("dupBarcodeBox");
+    const btnSave = $("btnSaveProduk");
+    if (dup) {
+      $("dupBarcodeInfo").textContent = `Sudah ada: "${dup.name}" (${rupiah(dup.price)} · Stok: ${dup.stock}). Scan/ketik barcode lain.`;
+      $("btnSwitchToExisting").onclick = () => openProdukModal(dup);
+      box.style.display = "block";
+      btnSave.disabled = true;
+      btnSave.textContent = "Barcode Sudah Ada (Tidak Bisa Simpan)";
+    } else {
+      box.style.display = "none";
+      if (!isSavingProd) {
+        btnSave.disabled = false;
+        btnSave.textContent = "Simpan Produk";
+      }
+    }
+    return dup;
+  }
+
   function updatePhotoPreview(url) {
     currentProdImage = url || "";
     if (isValidImg(currentProdImage)) { $("prodImgPreview").src = currentProdImage; $("prodImgPreview").style.display = "block"; $("prodImgPlaceholder").style.display = "none"; $("btnRemovePhoto").style.display = "inline-flex"; }
@@ -790,6 +828,7 @@
     $("prodStock").value = prod ? prod.stock : "10";
     updatePhotoPreview(prod ? prod.image : "");
     $("btnAskDeleteProduk").style.display = prod ? "inline-flex" : "none";
+    checkDuplicateBarcode();
     $("produkModal").classList.add("show");
   }
 
@@ -842,7 +881,7 @@
     const k = (Number($("inputUangBayar").value) || 0) - getTotalCart();
     $("kembalianText").textContent = k >= 0 ? rupiah(k) : "Kurang " + rupiah(Math.abs(k));
     $("kembalianText").style.color = k >= 0 ? "var(--p)" : "var(--err)";
-    $("btnProsesBayar").disabled = k < 0;
+    $("btnProsesBayar").disabled = k < 0 || isSavingTrx;
   }
 
   function renderRiwayat() {
@@ -876,22 +915,37 @@
     if (src === "live" && scanCooldown) return;
     scanCooldown = true;
     if (scanMode === "produk") {
+      const editingId = $("prodId").value;
+      const dup = findDuplicateByBarcode(code, editingId);
+      if (dup) {
+        playBeep("err");
+        const prevReturn = returnToProdukModal;
+        returnToProdukModal = false;
+        await closeScanner(false);
+        if (prevReturn) {
+          $("prodBarcode").value = code;
+          $("produkModal").classList.add("show");
+          checkDuplicateBarcode();
+        } else {
+          openProdukModal(null, code);
+        }
+        showToast(`⛔ "${dup.name}" sudah terdaftar! Tidak bisa ditambah ganda.`);
+        scanCooldown = false;
+        return;
+      }
+
       playBeep("ok");
       const prevReturn = returnToProdukModal;
       returnToProdukModal = false;
       await closeScanner(false);
-      const ex = productsList.find((p) => p.barcode === code);
-      if (ex) {
-        openProdukModal(ex, code);
-        showToast("Produk sudah ada. Mode Edit dibuka.");
-      } else if (prevReturn) {
+      if (prevReturn) {
         $("prodBarcode").value = code;
         $("produkModal").classList.add("show");
-        showToast("Barcode terisi: " + code);
+        checkDuplicateBarcode();
       } else {
         openProdukModal(null, code);
-        showToast("Barcode terisi: " + code);
       }
+      showToast("✅ Barcode baru terisi: " + code);
       scanCooldown = false; return;
     }
     if (scanMode === "test") {
@@ -915,7 +969,6 @@
     }
   }
 
-  // ---- MESIN MAKRO HD UNTUK BARCODE KECIL ----
   function stopMacroLoop() {
     if (macroTimer) { clearInterval(macroTimer); macroTimer = null; }
     macroBusy = false;
@@ -934,7 +987,6 @@
       macroBusy = true;
       try {
         macroTick++;
-        // Ambil potongan tengah video asli pada resolusi penuh (tanpa dikecilkan)
         const cropW = zoomLevel === 2 ? 0.36 : 0.56;
         const cropH = zoomLevel === 2 ? 0.24 : 0.34;
         const sx = Math.round(v.videoWidth * (1 - cropW) / 2);
@@ -1065,7 +1117,7 @@
   async function openScanner(mode) {
     unlockAudio(); scanMode = mode; scanCooldown = false;
     const isKasir = mode === "kasir";
-    $("scannerTitle").textContent = isKasir ? "Scan Barang Belanja" : mode === "produk" ? "Scan Barcode Produk" : "Tes Kamera & Barcode";
+    $("scannerTitle").textContent = isKasir ? "Scan Barang Belanja" : mode === "produk" ? "Scan Barcode Produk Baru" : "Tes Kamera & Barcode";
     $("scanLiveBox").style.display = isKasir ? "block" : "none";
     $("scanLiveFooter").style.display = isKasir ? "flex" : "none";
     $("btnToggleSound").textContent = "Beep: " + (soundEnabled ? "ON" : "OFF");
@@ -1081,6 +1133,7 @@
     if (restoreProduk && returnToProdukModal) {
       returnToProdukModal = false;
       $("produkModal").classList.add("show");
+      checkDuplicateBarcode();
     }
   }
 
@@ -1136,6 +1189,7 @@
     b.onclick = () => { document.querySelectorAll("#produkFilters .seg-btn").forEach((x) => x.classList.remove("active")); b.classList.add("active"); prodFilter = b.dataset.filter; renderProdukList(); };
   });
   $("searchProduk").addEventListener("input", renderProdukList);
+  $("prodBarcode").addEventListener("input", checkDuplicateBarcode);
   $("btnTambahProduk").onclick = () => openProdukModal(null);
   $("btnCloseProdukModal").onclick = () => $("produkModal").classList.remove("show");
   $("btnPickPhoto").onclick = () => $("prodImageFile").click();
@@ -1151,24 +1205,44 @@
       showToast("Info produk ditemukan!");
     } catch { showToast("Gagal mengambil info barcode."); }
   };
+
   $("btnSaveProduk").onclick = async () => {
-    const id = $("prodId").value, barcode = $("prodBarcode").value.trim() || ("NB-" + Date.now().toString(36).toUpperCase());
+    if (isSavingProd) return;
+    const id = $("prodId").value;
+    const rawBarcode = $("prodBarcode").value.trim();
+    if (rawBarcode && findDuplicateByBarcode(rawBarcode, id)) {
+      checkDuplicateBarcode();
+      return showToast("⛔ Barcode sudah terdaftar! Tidak bisa menambah produk ganda.");
+    }
+    const barcode = rawBarcode || ("NB-" + Date.now().toString(36).toUpperCase());
     const name = $("prodName").value.trim(), price = Number($("prodPrice").value), stock = Math.max(0, Math.round(Number($("prodStock").value) || 0));
     if (!name || price <= 0) return showToast("Lengkapi nama produk dan harga!");
+
+    isSavingProd = true;
+    $("btnSaveProduk").disabled = true;
+    $("btnSaveProduk").textContent = "Menyimpan...";
+
     const payload = { barcode, name, price, stock, image: currentProdImage || "" };
-    if (db) {
-      try {
+    try {
+      if (db) {
         if (id) await updateDoc(doc(db, "products", id), { ...payload, updatedAt: serverTimestamp() });
         else await addDoc(collection(db, "products"), { ...payload, updatedAt: serverTimestamp() });
         showToast("Produk disimpan ke Cloud.");
-      } catch (e) { return showToast("Gagal: " + e.message); }
-    } else {
-      if (id) productsList = productsList.map((p) => (p.id === id ? { ...payload, id } : p));
-      else productsList.unshift({ ...payload, id: "local-" + Date.now() });
-      saveLocal(); renderAll(); showToast("Produk disimpan.");
+      } else {
+        if (id) productsList = productsList.map((p) => (p.id === id ? { ...payload, id } : p));
+        else productsList.unshift({ ...payload, id: "local-" + Date.now() });
+        saveLocal(); renderAll(); showToast("Produk disimpan.");
+      }
+      $("produkModal").classList.remove("show");
+    } catch (e) {
+      showToast("Gagal: " + e.message);
+    } finally {
+      isSavingProd = false;
+      $("btnSaveProduk").disabled = false;
+      $("btnSaveProduk").textContent = "Simpan Produk";
     }
-    $("produkModal").classList.remove("show");
   };
+
   $("btnAskDeleteProduk").onclick = () => { $("confirmDeleteProd").style.display = "flex"; };
   $("btnCancelDelProd").onclick = () => { $("confirmDeleteProd").style.display = "none"; };
   $("btnDoDelProd").onclick = async () => {
@@ -1227,23 +1301,33 @@
   $("inputUangBayar").oninput = updateKembalian;
   $("btnCloseBayarModal").onclick = () => $("bayarModal").classList.remove("show");
   $("btnProsesBayar").onclick = async () => {
+    if (isSavingTrx) return;
     const total = getTotalCart(), paid = Number($("inputUangBayar").value) || 0, change = paid - total;
     if (change < 0 || !cart.length) return;
+    isSavingTrx = true;
+    $("btnProsesBayar").disabled = true;
+    $("btnProsesBayar").textContent = "Menyimpan...";
     const items = cart.map((c) => ({ productId: c.id, barcode: c.barcode, name: c.name, price: c.price, qty: c.qty, subtotal: c.price * c.qty }));
-    if (db) {
-      try {
+    try {
+      if (db) {
         const batch = writeBatch(db);
         batch.set(doc(collection(db, "transactions")), { total, paid, change, createdAt: serverTimestamp(), items });
         cart.forEach((c) => batch.update(doc(db, "products", c.id), { stock: increment(-c.qty) }));
         await batch.commit();
-      } catch (e) { return showToast("Gagal: " + e.message); }
-    } else {
-      transactionsList.unshift({ id: "trx-" + Date.now(), total, paid, change, items, createdAt: new Date().toISOString() });
-      cart.forEach((c) => { const p = productsList.find((x) => x.id === c.id); if (p) p.stock = Math.max(0, Number(p.stock) - c.qty); });
-      saveLocal();
+      } else {
+        transactionsList.unshift({ id: "trx-" + Date.now(), total, paid, change, items, createdAt: new Date().toISOString() });
+        cart.forEach((c) => { const p = productsList.find((x) => x.id === c.id); if (p) p.stock = Math.max(0, Number(p.stock) - c.qty); });
+        saveLocal();
+      }
+      cart = []; renderAll(); $("bayarModal").classList.remove("show");
+      openReceiptModal({ total, paid, change, items, createdAtLocal: new Date().toISOString() });
+    } catch (e) {
+      showToast("Gagal: " + e.message);
+    } finally {
+      isSavingTrx = false;
+      $("btnProsesBayar").textContent = "Proses & Simpan Transaksi";
+      updateKembalian();
     }
-    cart = []; renderAll(); $("bayarModal").classList.remove("show");
-    openReceiptModal({ total, paid, change, items, createdAtLocal: new Date().toISOString() });
   };
 
   $("btnExportCsv").onclick = () => {
