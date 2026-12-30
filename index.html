@@ -811,7 +811,6 @@
   }
 
   function renderProdukList() {
-    // Hitung total seluruh barang di toko
     let totalQtyAll = 0, totalValAll = 0;
     productsList.forEach((p) => {
       const st = Math.max(0, Number(p.stock || 0));
