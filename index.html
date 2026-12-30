@@ -98,7 +98,7 @@
     .toast { position:fixed; top:66px; left:50%; transform:translateX(-50%); background:#0f172a; color:#fff; padding:9px 16px; border-radius:10px; font-size:13px; z-index:99; display:none; box-shadow:0 4px 14px rgba(0,0,0,.22); max-width:90%; text-align:center; }
     .empty-state { text-align:center; color:var(--mut); padding:26px 12px; font-size:13px; }
     .summary-card { background:radial-gradient(circle at 90% 10%,rgba(45,212,191,.22),transparent 46%),linear-gradient(135deg,#0f172a 0%,#134e4a 68%,#0f766e 100%); color:#fff; border:none; box-shadow:0 12px 28px -16px rgba(15,23,42,.55); }
-    .summary-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; margin-bottom:12px; }
+    .summary-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:10px; margin-bottom:12px; }
     @media(min-width:768px) { .kasir-grid { display:grid; grid-template-columns:7fr 5fr; gap:14px; align-items:start; } }
     @media print {
       body * { visibility:hidden !important; }
@@ -168,6 +168,14 @@
     </section>
 
     <section id="page-produk" class="page">
+      <div class="card summary-card" style="padding:13px 15px;">
+        <div class="summary-grid" style="margin-bottom:0;">
+          <div><div style="font-size:11px;opacity:.85;">Jenis Produk</div><div id="statTotalSku" style="font-size:19px;font-weight:800;font-family:ui-monospace,monospace;">0 jenis</div></div>
+          <div><div style="font-size:11px;opacity:.85;">Total Seluruh Stok</div><div id="statTotalQty" style="font-size:19px;font-weight:800;font-family:ui-monospace,monospace;">0 pcs</div></div>
+          <div><div style="font-size:11px;opacity:.85;">Total Nilai Barang</div><div id="statTotalValue" style="font-size:19px;font-weight:800;font-family:ui-monospace,monospace;">Rp 0</div></div>
+        </div>
+      </div>
+
       <div class="card">
         <div class="row" style="flex-wrap:wrap;margin-bottom:10px;">
           <input id="searchProduk" class="input" style="flex:1;min-width:180px;" placeholder="Cari produk atau barcode..." />
@@ -186,6 +194,7 @@
             <button class="seg-btn" data-sort="az">A-Z</button>
           </div>
         </div>
+        <div id="prodFilterInfo" style="font-size:12px;color:var(--mut);margin-top:8px;"></div>
       </div>
       <div id="produkList"></div>
     </section>
@@ -802,6 +811,18 @@
   }
 
   function renderProdukList() {
+    // Hitung total seluruh barang di toko
+    let totalQtyAll = 0, totalValAll = 0;
+    productsList.forEach((p) => {
+      const st = Math.max(0, Number(p.stock || 0));
+      const pr = Math.max(0, Number(p.price || 0));
+      totalQtyAll += st;
+      totalValAll += st * pr;
+    });
+    $("statTotalSku").textContent = `${productsList.length} jenis`;
+    $("statTotalQty").textContent = `${totalQtyAll.toLocaleString("id-ID")} pcs`;
+    $("statTotalValue").textContent = rupiah(totalValAll);
+
     const el = $("produkList"), q = $("searchProduk").value.trim().toLowerCase();
     const list = getSortedProducts(productsList).filter((p) => {
       const m = (p.name || "").toLowerCase().includes(q) || (p.barcode || "").toLowerCase().includes(q), st = Number(p.stock || 0);
@@ -809,6 +830,10 @@
       if (prodFilter === "out") return m && st <= 0;
       return m;
     });
+
+    const filteredQty = list.reduce((s, p) => s + Math.max(0, Number(p.stock || 0)), 0);
+    $("prodFilterInfo").textContent = `Menampilkan ${list.length} jenis barang (${filteredQty.toLocaleString("id-ID")} pcs)`;
+
     if (!list.length) { el.innerHTML = `<div class="card empty-state">Tidak ada produk di filter ini.</div>`; return; }
     el.innerHTML = "";
     list.forEach((p) => {
