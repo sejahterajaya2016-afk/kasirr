@@ -61,8 +61,8 @@
     .quick-stock { font-size:11px; color:var(--mut); font-weight:600; }
     .stok-low { color:var(--warn); font-weight:600; }
     .stok-out { color:var(--err); font-weight:600; }
-    .seg-tabs { display:inline-flex; gap:4px; background:#f1f5f9; padding:4px; border-radius:9px; margin-bottom:10px; }
-    .seg-btn { padding:6px 12px; border-radius:7px; border:none; background:transparent; font-size:12px; font-weight:600; cursor:pointer; color:var(--mut); white-space:nowrap; }
+    .seg-tabs { display:inline-flex; gap:4px; background:#f1f5f9; padding:4px; border-radius:9px; flex-wrap:wrap; }
+    .seg-btn { padding:6px 11px; border-radius:7px; border:none; background:transparent; font-size:12px; font-weight:600; cursor:pointer; color:var(--mut); white-space:nowrap; }
     .seg-btn.active { background:#fff; color:var(--txt); box-shadow:0 1px 2px rgba(0,0,0,.08); }
     .cart-item { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid #f1f5f9; }
     .cart-item:last-child { border-bottom:none; }
@@ -98,8 +98,8 @@
     .toast { position:fixed; top:66px; left:50%; transform:translateX(-50%); background:#0f172a; color:#fff; padding:9px 16px; border-radius:10px; font-size:13px; z-index:99; display:none; box-shadow:0 4px 14px rgba(0,0,0,.22); max-width:90%; text-align:center; }
     .empty-state { text-align:center; color:var(--mut); padding:26px 12px; font-size:13px; }
     .summary-card { background:radial-gradient(circle at 90% 10%,rgba(45,212,191,.22),transparent 46%),linear-gradient(135deg,#0f172a 0%,#134e4a 68%,#0f766e 100%); color:#fff; border:none; box-shadow:0 12px 28px -16px rgba(15,23,42,.55); }
-    .summary-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
-    @media(min-width:768px) { .summary-grid { grid-template-columns:repeat(4,1fr); } .kasir-grid { display:grid; grid-template-columns:7fr 5fr; gap:14px; align-items:start; } }
+    .summary-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; margin-bottom:12px; }
+    @media(min-width:768px) { .kasir-grid { display:grid; grid-template-columns:7fr 5fr; gap:14px; align-items:start; } }
     @media print {
       body * { visibility:hidden !important; }
       #receiptPrintArea, #receiptPrintArea * { visibility:visible !important; }
@@ -174,10 +174,17 @@
           <button id="btnOpenNota" class="btn btn-outline">Import Nota</button>
           <button id="btnTambahProduk" class="btn btn-primary">+ Produk</button>
         </div>
-        <div class="seg-tabs" id="produkFilters">
-          <button class="seg-btn active" data-filter="all">Semua</button>
-          <button class="seg-btn" data-filter="low">Menipis (1-5)</button>
-          <button class="seg-btn" data-filter="out">Habis</button>
+        <div class="between" style="flex-wrap:wrap;gap:8px;">
+          <div class="seg-tabs" id="produkFilters">
+            <button class="seg-btn active" data-filter="all">Semua</button>
+            <button class="seg-btn" data-filter="low">Menipis (1-5)</button>
+            <button class="seg-btn" data-filter="out">Habis</button>
+          </div>
+          <div class="seg-tabs" id="produkSorts">
+            <button class="seg-btn active" data-sort="newest">Terbaru</button>
+            <button class="seg-btn" data-sort="oldest">Terlama</button>
+            <button class="seg-btn" data-sort="az">A-Z</button>
+          </div>
         </div>
       </div>
       <div id="produkList"></div>
@@ -186,14 +193,30 @@
     <section id="page-riwayat" class="page">
       <div class="card summary-card">
         <div class="summary-grid">
-          <div><div style="font-size:12px;opacity:.85;">Omzet Hari Ini</div><div id="omzetHariIni" style="font-size:21px;font-weight:800;font-family:ui-monospace,monospace;">Rp 0</div></div>
-          <div><div style="font-size:12px;opacity:.85;">Transaksi</div><div id="jumlahTrxHariIni" style="font-size:21px;font-weight:800;font-family:ui-monospace,monospace;">0</div></div>
+          <div><div style="font-size:12px;opacity:.85;">Omzet Hari Ini</div><div id="omzetHariIni" style="font-size:20px;font-weight:800;font-family:ui-monospace,monospace;">Rp 0</div></div>
+          <div><div id="omzetFilteredLabel" style="font-size:12px;opacity:.85;">Total Semua Omzet</div><div id="omzetFiltered" style="font-size:20px;font-weight:800;font-family:ui-monospace,monospace;">Rp 0</div></div>
+          <div><div style="font-size:12px;opacity:.85;">Jumlah Transaksi</div><div id="jumlahTrx" style="font-size:20px;font-weight:800;font-family:ui-monospace,monospace;">0</div></div>
         </div>
         <div class="row">
           <a id="btnShareLaporanWa" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm" style="flex:1;min-height:40px;">Laporan WA</a>
           <button id="btnExportCsv" class="btn btn-subtle btn-sm" style="flex:1;min-height:40px;">Unduh CSV / Excel</button>
         </div>
       </div>
+
+      <div class="card" style="padding:10px 12px;">
+        <div class="between" style="flex-wrap:wrap;gap:8px;">
+          <div class="seg-tabs" id="trxPeriods">
+            <button class="seg-btn active" data-period="all">Semua</button>
+            <button class="seg-btn" data-period="today">Hari Ini</button>
+            <button class="seg-btn" data-period="month">Bulan Ini</button>
+          </div>
+          <div class="seg-tabs" id="trxSorts">
+            <button class="seg-btn active" data-sort="newest">Terbaru</button>
+            <button class="seg-btn" data-sort="oldest">Terlama</button>
+          </div>
+        </div>
+      </div>
+
       <div id="riwayatList"></div>
     </section>
 
@@ -364,7 +387,6 @@
       </div>
     </div>
 
-    <!-- KOTAK PERINGATAN ANTI-DOUBLE -->
     <div id="dupBarcodeBox" class="dup-box" style="display:none;">
       <div style="font-weight:700;margin-bottom:3px;">⛔ Barcode sudah terdaftar — tidak bisa ditambahkan lagi!</div>
       <div id="dupBarcodeInfo"></div>
@@ -481,7 +503,7 @@
   let db = null, activeConfig = null, productsList = [], transactionsList = [], cart = [];
   let html5QrCode = null, scanMode = "kasir", scanCooldown = false, audioCtx = null;
   let soundEnabled = localStorage.getItem(SOUND_KEY) !== "0";
-  let currentProdImage = "", prodFilter = "all", currentReceiptText = "";
+  let currentProdImage = "", prodFilter = "all", prodSort = "newest", trxPeriod = "all", trxSort = "newest", currentReceiptText = "";
   let currentFacing = "environment", torchOn = false, torchSupported = false;
   let zoomLevel = 1, zoomCaps = null, usingHwZoom = false;
   let macroTimer = null, macroBusy = false, macroTick = 0, macroReader = null;
@@ -495,6 +517,14 @@
   const roundUp500 = (n) => (n > 0 ? Math.ceil(n / 500) * 500 : 0);
   const getTotalCart = () => cart.reduce((s, i) => s + i.price * i.qty, 0);
   const getTotalItems = () => cart.reduce((s, i) => s + i.qty, 0);
+
+  function getTimeMs(val) {
+    if (!val) return 0;
+    if (typeof val.toMillis === "function") return val.toMillis();
+    if (typeof val.toDate === "function") return val.toDate().getTime();
+    const ms = new Date(val).getTime();
+    return Number.isFinite(ms) ? ms : 0;
+  }
 
   function getScannerInitOpts() {
     const F = window.Html5QrcodeSupportedFormats;
@@ -710,9 +740,21 @@
     return { ok: true, title: p.name, sub: `${rupiah(p.price)} masuk keranjang`, msg: `${p.name} (${rupiah(p.price)})` };
   }
 
+  function getSortedProducts(arr) {
+    const copy = arr.map((p, idx) => ({ p, idx, ms: getTimeMs(p.updatedAt) || getTimeMs(p.createdAt) || 0 }));
+    if (prodSort === "newest") {
+      copy.sort((a, b) => (b.ms - a.ms) || (a.idx - b.idx));
+    } else if (prodSort === "oldest") {
+      copy.sort((a, b) => (a.ms - b.ms) || (b.idx - a.idx));
+    } else {
+      copy.sort((a, b) => String(a.p.name || "").localeCompare(String(b.p.name || ""), "id"));
+    }
+    return copy.map((x) => x.p);
+  }
+
   function renderQuickPick() {
     const q = $("manualSearch").value.trim().toLowerCase();
-    const list = productsList.filter((p) => !q || (p.name || "").toLowerCase().includes(q) || (p.barcode || "").toLowerCase().includes(q));
+    const list = getSortedProducts(productsList).filter((p) => !q || (p.name || "").toLowerCase().includes(q) || (p.barcode || "").toLowerCase().includes(q));
     $("kasirProdCount").textContent = `${list.length} barang`;
     const grid = $("quickPickGrid"); grid.innerHTML = "";
     if (!list.length) { grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Produk tidak ditemukan.</div>`; return; }
@@ -761,7 +803,7 @@
 
   function renderProdukList() {
     const el = $("produkList"), q = $("searchProduk").value.trim().toLowerCase();
-    const list = productsList.filter((p) => {
+    const list = getSortedProducts(productsList).filter((p) => {
       const m = (p.name || "").toLowerCase().includes(q) || (p.barcode || "").toLowerCase().includes(q), st = Number(p.stock || 0);
       if (prodFilter === "low") return m && st > 0 && st <= 5;
       if (prodFilter === "out") return m && st <= 0;
@@ -784,7 +826,6 @@
     });
   }
 
-  // ---- CEK ANTI-DOUBLE BARCODE PRODUK ----
   function findDuplicateByBarcode(code, ignoreId = "") {
     const clean = String(code || "").trim();
     if (!clean) return null;
@@ -884,20 +925,65 @@
     $("btnProsesBayar").disabled = k < 0 || isSavingTrx;
   }
 
+  function getFilteredSortedTrx() {
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const filtered = transactionsList.filter((t) => {
+      const d = getTrxDate(t);
+      if (!d) return trxPeriod === "all";
+      if (trxPeriod === "today") return d >= todayStart;
+      if (trxPeriod === "month") return d >= monthStart;
+      return true;
+    });
+    filtered.sort((a, b) => {
+      const msA = getTrxDate(a)?.getTime() || Date.now();
+      const msB = getTrxDate(b)?.getTime() || Date.now();
+      return trxSort === "newest" ? (msB - msA) : (msA - msB);
+    });
+    return filtered;
+  }
+
   function renderRiwayat() {
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    let omzet = 0, cnt = 0; const sold = {};
-    transactionsList.forEach((t) => { const d = getTrxDate(t); if (d && d >= today) { omzet += Number(t.total || 0); cnt++; (t.items || []).forEach((i) => { sold[i.name] = (sold[i.name] || 0) + Number(i.qty || 0); }); } });
-    $("omzetHariIni").textContent = rupiah(omzet); $("jumlahTrxHariIni").textContent = cnt;
-    const top = Object.entries(sold).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([n, q]) => `- ${n}: ${q}x`).join("\n") || "- Belum ada penjualan";
-    $("btnShareLaporanWa").href = `https://wa.me/?text=${encodeURIComponent(`*LAPORAN HARIAN ${storeName.toUpperCase()}*\nTanggal: ${new Date().toLocaleDateString("id-ID")}\nTotal Transaksi: ${cnt}\nTotal Omzet: *${rupiah(omzet)}*\n\n*Barang Terjual:*\n${top}`)}`;
-    const el = $("riwayatList");
-    if (!transactionsList.length) { el.innerHTML = `<div class="card empty-state">Belum ada riwayat transaksi.</div>`; return; }
-    el.innerHTML = "";
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let omzetToday = 0;
     transactionsList.forEach((t) => {
+      const d = getTrxDate(t);
+      if (d && d >= todayStart) omzetToday += Number(t.total || 0);
+    });
+
+    const filtered = getFilteredSortedTrx();
+    let omzetFiltered = 0;
+    const sold = {};
+    filtered.forEach((t) => {
+      omzetFiltered += Number(t.total || 0);
+      (t.items || []).forEach((i) => { sold[i.name] = (sold[i.name] || 0) + Number(i.qty || 0); });
+    });
+
+    $("omzetHariIni").textContent = rupiah(omzetToday);
+    $("omzetFilteredLabel").textContent = trxPeriod === "today" ? "Omzet Hari Ini" : trxPeriod === "month" ? "Omzet Bulan Ini" : "Total Semua Omzet";
+    $("omzetFiltered").textContent = rupiah(omzetFiltered);
+    $("jumlahTrx").textContent = filtered.length;
+
+    const periodText = trxPeriod === "today" ? "HARI INI" : trxPeriod === "month" ? "BULAN INI" : "KESELURUHAN";
+    const top = Object.entries(sold).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([n, q]) => `- ${n}: ${q}x`).join("\n") || "- Belum ada penjualan";
+    $("btnShareLaporanWa").href = `https://wa.me/?text=${encodeURIComponent(`*LAPORAN ${periodText} ${storeName.toUpperCase()}*\nTanggal: ${new Date().toLocaleDateString("id-ID")}\nJumlah Transaksi: ${filtered.length}\nTotal Omzet: *${rupiah(omzetFiltered)}*\n\n*Barang Terjual:*\n${top}`)}`;
+
+    const el = $("riwayatList");
+    if (!filtered.length) { el.innerHTML = `<div class="card empty-state">Belum ada transaksi di periode ini.</div>`; return; }
+    el.innerHTML = "";
+    filtered.forEach((t) => {
       const d = getTrxDate(t), card = document.createElement("div"); card.className = "card"; card.style.cursor = "pointer"; card.style.marginBottom = "8px";
       card.onclick = () => openReceiptModal(t);
-      card.innerHTML = `<div class="between"><b style="font-family:ui-monospace,monospace;">${rupiah(t.total)}</b><span style="font-size:12px;color:var(--mut);">${d ? d.toLocaleString("id-ID") : "Sinkronisasi..."} · Lihat struk</span></div><div style="font-size:12px;color:var(--mut);margin-top:4px;">${(t.items || []).map((i) => `${i.name} (${i.qty}x)`).join(", ")}</div>`;
+      const topRow = document.createElement("div"); topRow.className = "between";
+      const totB = document.createElement("b"); totB.style.fontFamily = "ui-monospace,monospace"; totB.textContent = rupiah(t.total);
+      const tm = document.createElement("span"); tm.style.cssText = "font-size:12px;color:var(--mut);";
+      tm.textContent = (d ? d.toLocaleString("id-ID") : "Sinkronisasi...") + " · Lihat struk";
+      topRow.append(totB, tm);
+      const it = document.createElement("div"); it.style.cssText = "font-size:12px;color:var(--mut);margin-top:4px;";
+      it.textContent = (t.items || []).map((i) => `${i.name} (${i.qty}x)`).join(", ");
+      card.append(topRow, it);
       el.appendChild(card);
     });
   }
@@ -1188,6 +1274,16 @@
   document.querySelectorAll("#produkFilters .seg-btn").forEach((b) => {
     b.onclick = () => { document.querySelectorAll("#produkFilters .seg-btn").forEach((x) => x.classList.remove("active")); b.classList.add("active"); prodFilter = b.dataset.filter; renderProdukList(); };
   });
+  document.querySelectorAll("#produkSorts .seg-btn").forEach((b) => {
+    b.onclick = () => { document.querySelectorAll("#produkSorts .seg-btn").forEach((x) => x.classList.remove("active")); b.classList.add("active"); prodSort = b.dataset.sort; renderProdukList(); };
+  });
+  document.querySelectorAll("#trxPeriods .seg-btn").forEach((b) => {
+    b.onclick = () => { document.querySelectorAll("#trxPeriods .seg-btn").forEach((x) => x.classList.remove("active")); b.classList.add("active"); trxPeriod = b.dataset.period; renderRiwayat(); };
+  });
+  document.querySelectorAll("#trxSorts .seg-btn").forEach((b) => {
+    b.onclick = () => { document.querySelectorAll("#trxSorts .seg-btn").forEach((x) => x.classList.remove("active")); b.classList.add("active"); trxSort = b.dataset.sort; renderRiwayat(); };
+  });
+
   $("searchProduk").addEventListener("input", renderProdukList);
   $("prodBarcode").addEventListener("input", checkDuplicateBarcode);
   $("btnTambahProduk").onclick = () => openProdukModal(null);
@@ -1226,11 +1322,12 @@
     try {
       if (db) {
         if (id) await updateDoc(doc(db, "products", id), { ...payload, updatedAt: serverTimestamp() });
-        else await addDoc(collection(db, "products"), { ...payload, updatedAt: serverTimestamp() });
+        else await addDoc(collection(db, "products"), { ...payload, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
         showToast("Produk disimpan ke Cloud.");
       } else {
-        if (id) productsList = productsList.map((p) => (p.id === id ? { ...payload, id } : p));
-        else productsList.unshift({ ...payload, id: "local-" + Date.now() });
+        const nowIso = new Date().toISOString();
+        if (id) productsList = productsList.map((p) => (p.id === id ? { ...p, ...payload, id, updatedAt: nowIso } : p));
+        else productsList.unshift({ ...payload, id: "local-" + Date.now(), createdAt: nowIso, updatedAt: nowIso });
         saveLocal(); renderAll(); showToast("Produk disimpan.");
       }
       $("produkModal").classList.remove("show");
@@ -1271,14 +1368,15 @@
         const batch = writeBatch(db);
         valid.forEach((r, i) => {
           if (r.matchedId) batch.update(doc(db, "products", r.matchedId), { stock: increment(r.qty), price: r.sell, updatedAt: serverTimestamp() });
-          else batch.set(doc(collection(db, "products")), { barcode: `NB-${tag}-${i + 1}`, name: r.name.trim(), price: r.sell, stock: r.qty, image: "", updatedAt: serverTimestamp() });
+          else batch.set(doc(collection(db, "products")), { barcode: `NB-${tag}-${i + 1}`, name: r.name.trim(), price: r.sell, stock: r.qty, image: "", createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
         });
         await batch.commit(); showToast(`${valid.length} produk nota disimpan ke Cloud.`);
       } catch (e) { return showToast("Gagal: " + e.message); }
     } else {
+      const nowIso = new Date().toISOString();
       valid.forEach((r, i) => {
-        if (r.matchedId) { const ex = productsList.find((p) => p.id === r.matchedId); if (ex) { ex.stock = Number(ex.stock || 0) + r.qty; ex.price = r.sell; } }
-        else productsList.unshift({ id: `local-${Date.now()}-${i}`, barcode: `NB-${tag}-${i + 1}`, name: r.name.trim(), price: r.sell, stock: r.qty, image: "" });
+        if (r.matchedId) { const ex = productsList.find((p) => p.id === r.matchedId); if (ex) { ex.stock = Number(ex.stock || 0) + r.qty; ex.price = r.sell; ex.updatedAt = nowIso; } }
+        else productsList.unshift({ id: `local-${Date.now()}-${i}`, barcode: `NB-${tag}-${i + 1}`, name: r.name.trim(), price: r.sell, stock: r.qty, image: "", createdAt: nowIso, updatedAt: nowIso });
       });
       saveLocal(); renderAll(); showToast(`${valid.length} produk nota ditambahkan.`);
     }
@@ -1331,9 +1429,10 @@
   };
 
   $("btnExportCsv").onclick = () => {
-    if (!transactionsList.length) return showToast("Belum ada transaksi.");
+    const filtered = getFilteredSortedTrx();
+    if (!filtered.length) return showToast("Belum ada transaksi.");
     const rows = ["Waktu,Total,Bayar,Kembalian,Barang"];
-    transactionsList.forEach((t) => { rows.push(`"${getTrxDate(t)?.toLocaleString("id-ID") || ""}",${t.total},${t.paid},${t.change},"${(t.items || []).map((i) => `${i.name} (${i.qty}x)`).join("; ").replace(/"/g, '""')}"`); });
+    filtered.forEach((t) => { rows.push(`"${getTrxDate(t)?.toLocaleString("id-ID") || ""}",${t.total},${t.paid},${t.change},"${(t.items || []).map((i) => `${i.name} (${i.qty}x)`).join("; ").replace(/"/g, '""')}"`); });
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8;" }));
     a.download = `laporan-kasir-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); showToast("File CSV/Excel diunduh.");
   };
@@ -1414,7 +1513,7 @@
       onSnapshot(query(collection(db, "products"), orderBy("name")), (snap) => {
         productsList = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderAll();
       }, (err) => showToast("Error Firestore: " + err.message));
-      onSnapshot(query(collection(db, "transactions"), orderBy("createdAt", "desc"), limit(60)), (snap) => {
+      onSnapshot(query(collection(db, "transactions"), orderBy("createdAt", "desc"), limit(500)), (snap) => {
         transactionsList = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderRiwayat(); updateModeBar();
       });
     } catch (e) { showToast("Gagal konek Cloud: " + e.message); activeConfig = null; loadLocal(); }
